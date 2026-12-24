@@ -63,7 +63,7 @@
     <string name="search_in_page_hint">Texto a buscar</string>
     <string name="no_matches">Sin resultados</string>
     <string name="matches">%1$d de %2$d</string>
-    <string name="about_text">PulsoLink para Android es un navegador oscuro, rápido y minimalista inspirado en el motor de navegación Obscura (obscura.sh). Construido sobre Android WebView. Desarrollado por Carlos P. Nauto Interactive. Código abierto bajo licencia Apache 2.0.</string>
+    <string name="about_text">PulsoLink para Android es un navegador oscuro, rápido y minimalista inspirado en el motor de navegación Obscura (obscura.sh). Construido sobre Android WebView. Desarrollado por Carlos P. Nauto Interactive. Código abierto bajo licencia Apache 2.0. Traducciones con Google Translate.</string>
     <string name="version">Versión %1$s</string>
     <string name="open_source">Inspirado en github.com/h4ckf0r0day/obscura</string>
     <string name="permission_needed">Permiso necesario</string>
@@ -125,4 +125,16 @@
     <string name="close_inspector">Cerrar inspector</string>
     <string name="inspector_needs_javascript">Activa JavaScript en Ajustes para usar el inspector</string>
     <string name="inspector_blocked">Esta página no permite abrir el inspector</string>
+    <string name="translate">Traducir al español</string>
+    <string name="translate_action">Traducir</string>
+    <string name="show_original">Ver original</string>
+    <string name="page_in_other_language">Esta página está en otro idioma</string>
+    <string name="translating">Traduciendo… La primera vez se descarga el idioma.</string>
+    <string name="translate_failed">No se pudo traducir la página</string>
+    <string name="translate_with_google">Usar Google</string>
+    <string name="translate_unknown">No se reconoce el idioma de esta página</string>
+    <string name="translate_already">Esta página ya está en español</string>
+    <string name="translate_needs_javascript">Activa JavaScript en Ajustes para traducir</string>
+    <string name="auto_translate">Traducir siempre al español</string>
+    <string name="auto_translate_desc">Traduce en el teléfono las webs en otros idiomas</string>
 </resources>

@@ -45,6 +45,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_FORCE_DARK, true)
         set(value) = sp.edit().putBoolean(KEY_FORCE_DARK, value).apply()
 
+    var autoTranslate: Boolean
+        get() = sp.getBoolean(KEY_AUTO_TRANSLATE, false)
+        set(value) = sp.edit().putBoolean(KEY_AUTO_TRANSLATE, value).apply()
+
     var blockThirdPartyCookies: Boolean
         get() = sp.getBoolean(KEY_THIRD_PARTY, true)
         set(value) = sp.edit().putBoolean(KEY_THIRD_PARTY, value).apply()
@@ -77,6 +81,7 @@ class Prefs(context: Context) {
         const val KEY_HOME = "homepage"
         const val KEY_JS = "javascript"
         const val KEY_FORCE_DARK = "force_dark"
+        const val KEY_AUTO_TRANSLATE = "auto_translate"
         const val KEY_THIRD_PARTY = "third_party_cookies"
         const val KEY_DNT = "do_not_track"
         const val KEY_HTTPS_ONLY = "https_only"

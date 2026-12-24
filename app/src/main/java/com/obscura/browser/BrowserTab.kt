@@ -18,5 +18,10 @@ class BrowserTab(val id: Int, val incognito: Boolean) {
     /** The page inspector stays on while browsing in this tab. */
     var inspecting: Boolean = false
 
+    /** Changes with every page load, so late results for a previous page are ignored. */
+    var pageNumber: Int = 0
+    var translating: Boolean = false
+    var translationRun: Int = 0
+
     val console = ConsoleLog()
 }

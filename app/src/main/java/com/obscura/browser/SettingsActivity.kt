@@ -40,6 +40,7 @@ class SettingsActivity : AppCompatActivity() {
 
         bindSwitch(R.id.switchJavascript, { prefs.javascript }, { prefs.javascript = it })
         bindSwitch(R.id.switchForceDark, { prefs.forceDark }, { prefs.forceDark = it })
+        bindSwitch(R.id.switchTranslate, { prefs.autoTranslate }, { prefs.autoTranslate = it })
         bindSwitch(
             R.id.switchThirdParty,
             { prefs.blockThirdPartyCookies },

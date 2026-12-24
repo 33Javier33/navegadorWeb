@@ -59,7 +59,13 @@ class Downloads(private val context: Context) {
 
     private fun read(query: DownloadManager.Query): List<DownloadEntry> =
         manager.query(query)?.use { cursor ->
-            buildList { while (cursor.moveToNext()) add(entry(cursor)) }
+            buildList {
+                while (cursor.moveToNext()) {
+                    // El traductor descarga sus idiomas por la misma vía; no son archivos del usuario.
+                    val source = cursor.getString(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_URI))
+                    if (source?.startsWith("https://dl.google.com/translate/") != true) add(entry(cursor))
+                }
+            }
         }.orEmpty()
 
     private fun entry(cursor: Cursor): DownloadEntry {

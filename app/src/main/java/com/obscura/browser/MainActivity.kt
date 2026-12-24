@@ -86,6 +86,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var session: Session
     private lateinit var quickLinks: QuickLinks
     private lateinit var downloads: Downloads
+    private val pageTranslator by lazy { PageTranslator(this) }
+    private val translationOffered = mutableSetOf<String>()
 
     private lateinit var webContainer: FrameLayout
     private lateinit var fullscreenContainer: FrameLayout
@@ -440,6 +442,8 @@ class MainActivity : AppCompatActivity() {
         val index = tabs.indexOf(tab)
         if (index < 0) return
         tabs.removeAt(index)
+        tab.translating = false
+        tab.pageNumber++
         webContainer.removeView(tab.webView)
         tab.webView.stopLoading()
         val lastIncognito = tab.incognito && tabs.none { it.incognito }
@@ -610,6 +614,7 @@ class MainActivity : AppCompatActivity() {
             tab.loading = true
             if (url != HomePage.BASE_URL) {
                 tab.console.clear()
+                tab.pageNumber++
                 tab.isHome = false
                 tab.url = url
                 // Cuanto antes se inicia, más peticiones y mensajes captura.
@@ -637,6 +642,7 @@ class MainActivity : AppCompatActivity() {
             if (tab.inspecting && url.startsWith("http") && !url.startsWith(HomePage.BASE_URL)) {
                 openInspector(tab, show = false)
             }
+            if (url.startsWith("http") && !url.startsWith(HomePage.BASE_URL)) checkLanguage(tab)
         }
 
         override fun onReceivedError(
@@ -922,6 +928,15 @@ class MainActivity : AppCompatActivity() {
                 })
                 add(
                     MenuItem(
+                        R.drawable.ic_translate,
+                        getString(if (tab.translating) R.string.show_original else R.string.translate)
+                    ) {
+                        popup.dismiss()
+                        toggleTranslation(tab)
+                    }
+                )
+                add(
+                    MenuItem(
                         R.drawable.ic_inspect,
                         getString(if (tab.inspecting) R.string.close_inspector else R.string.inspect)
                     ) {
@@ -999,6 +1014,65 @@ class MainActivity : AppCompatActivity() {
             quickLinks.save(links + QuickLink(QuickLinks.shortLabel(tab.title, tab.url), tab.url))
         }
         toast(R.string.added_to_home)
+    }
+
+    /** Keeps translating while the user browses, or offers to do it on pages in other languages. */
+    private fun checkLanguage(tab: BrowserTab) {
+        pageTranslator.detect(tab) { language ->
+            if (language == null || language == PageTranslator.TARGET) return@detect
+            if (tab.translating || prefs.autoTranslate) {
+                startTranslation(tab, language)
+                return@detect
+            }
+            val host = Uri.parse(tab.url).host.orEmpty()
+            if (tab !== currentTab || !translationOffered.add(host)) return@detect
+            showTranslationMessage(R.string.page_in_other_language, R.string.translate_action) {
+                if (tab in tabs) startTranslation(tab, language)
+            }
+        }
+    }
+
+    private fun toggleTranslation(tab: BrowserTab) {
+        if (tab.translating) {
+            tab.translating = false
+            pageTranslator.restore(tab)
+            return
+        }
+        if (!prefs.javascript) {
+            toast(R.string.translate_needs_javascript)
+            return
+        }
+        pageTranslator.detect(tab) { language ->
+            when (language) {
+                null -> toast(R.string.translate_unknown)
+                PageTranslator.TARGET -> toast(R.string.translate_already)
+                else -> startTranslation(tab, language)
+            }
+        }
+    }
+
+    private fun startTranslation(tab: BrowserTab, language: String) {
+        if (!tab.translating) toast(R.string.translating)
+        tab.translating = true
+        pageTranslator.start(tab, language) {
+            tab.translating = false
+            showTranslationMessage(R.string.translate_failed, R.string.translate_with_google) {
+                newTab(
+                    "https://translate.google.com/translate?sl=auto&tl=es&u=" + Uri.encode(tab.url),
+                    incognito = tab.incognito
+                )
+            }
+        }
+    }
+
+    private fun showTranslationMessage(message: Int, action: Int, onAction: () -> Unit) {
+        Snackbar.make(webContainer, message, 8_000)
+            .setAnchorView(R.id.bottomBar)
+            .setBackgroundTint(ContextCompat.getColor(this, R.color.surface2))
+            .setTextColor(ContextCompat.getColor(this, R.color.text))
+            .setActionTextColor(ContextCompat.getColor(this, R.color.accent))
+            .setAction(action) { onAction() }
+            .show()
     }
 
     private fun toggleInspector(tab: BrowserTab) {
@@ -1388,6 +1462,8 @@ class MainActivity : AppCompatActivity() {
             WebStorage.getInstance().deleteAllData()
             tabs.forEach { it.webView.clearCache(true) }
         }
+        tabs.forEach { it.pageNumber++ }
+        pageTranslator.close()
         val hadIncognito = tabs.any { it.incognito }
         tabs.forEach { it.webView.destroy() }
         if (hadIncognito) clearIncognitoData()
