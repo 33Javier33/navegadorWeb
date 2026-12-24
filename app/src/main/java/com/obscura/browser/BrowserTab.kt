@@ -1,11 +1,10 @@
 package com.obscura.browser
 
 import android.graphics.Bitmap
-import android.webkit.WebView
 import androidx.webkit.ScriptHandler
 
 class BrowserTab(val id: Int, val incognito: Boolean) {
-    lateinit var webView: WebView
+    lateinit var webView: BrowserWebView
     var title: String = ""
     var url: String = ""
     var desktop: Boolean = false

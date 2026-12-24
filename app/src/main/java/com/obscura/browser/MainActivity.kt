@@ -78,6 +78,7 @@ import java.io.ByteArrayInputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
+import org.json.JSONObject
 
 class MainActivity : AppCompatActivity() {
 
@@ -88,6 +89,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var downloads: Downloads
     private lateinit var updates: Updates
     private var checkingUpdate = false
+
+    /** The tab whose YouTube video keeps playing in the background. */
+    private var mediaTab: BrowserTab? = null
     private var updateDownload: Long? = null
     private val pageTranslator by lazy { PageTranslator(this) }
     private val translationOffered = mutableSetOf<String>()
@@ -200,6 +204,7 @@ class MainActivity : AppCompatActivity() {
         downloads = Downloads(this)
         updates = Updates(this)
         AdBlocker.load(this)
+        PlaybackService.controller = ::onMediaAction
         setContentView(R.layout.activity_main)
         bindViews()
         setupListeners()
@@ -315,8 +320,8 @@ class MainActivity : AppCompatActivity() {
     // region tabs
 
     @SuppressLint("SetJavaScriptEnabled")
-    private fun createWebView(tab: BrowserTab): WebView {
-        val web = WebView(this)
+    private fun createWebView(tab: BrowserTab): BrowserWebView {
+        val web = BrowserWebView(this)
         if (tab.incognito && incognitoIsolated) {
             ProfileStore.getInstance().getOrCreateProfile(INCOGNITO_PROFILE)
             WebViewCompat.setProfile(web, INCOGNITO_PROFILE)
@@ -352,6 +357,7 @@ class MainActivity : AppCompatActivity() {
         web.webChromeClient = TabChrome(tab)
         web.setOnLongClickListener { onLongPress(tab) }
         applyAdBlocking(tab, web)
+        connectYouTube(tab, web)
         web.setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
             startDownload(tab, url, userAgent, contentDisposition, mimeType)
         })
@@ -363,6 +369,64 @@ class MainActivity : AppCompatActivity() {
         tab.adScript = null
         if (prefs.blockAds && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             tab.adScript = WebViewCompat.addDocumentStartJavaScript(web, AdBlocker.script(this), setOf("*"))
+        }
+    }
+
+    /** Lets YouTube pages report what they play, to keep it on with the app hidden or locked. */
+    private fun connectYouTube(tab: BrowserTab, web: WebView) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) ||
+            !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+        ) return
+        WebViewCompat.addWebMessageListener(web, "PulsoMedia", YOUTUBE_ORIGINS) { _, message, _, isMainFrame, _ ->
+            if (isMainFrame) message.data?.let { onMediaState(tab, it) }
+        }
+        val script = assets.open("media/youtube.js").bufferedReader().use { it.readText() }
+        WebViewCompat.addDocumentStartJavaScript(web, script, YOUTUBE_ORIGINS)
+    }
+
+    private fun onMediaState(tab: BrowserTab, json: String) {
+        val state = runCatching { JSONObject(json) }.getOrNull() ?: return
+        val playing = state.optBoolean("playing")
+        if (tab !in tabs) return
+        if (mediaTab !== tab) {
+            if (!playing) return
+            stopMedia()
+            mediaTab = tab
+            tab.webView.keepPlaying = true
+        }
+        val id = state.optString("id")
+        PlaybackService.show(
+            this,
+            PlaybackInfo(
+                // Lo que se ve en incógnito no aparece en la pantalla de bloqueo.
+                title = if (tab.incognito) "" else state.optString("title"),
+                artist = if (tab.incognito) "" else state.optString("artist"),
+                artwork = if (tab.incognito || !VIDEO_ID.matches(id)) "" else "https://i.ytimg.com/vi/$id/hqdefault.jpg",
+                playing = playing,
+                positionMs = (state.optDouble("position", 0.0) * 1000).toLong(),
+                durationMs = (state.optDouble("duration", 0.0) * 1000).toLong(),
+            )
+        )
+    }
+
+    private fun onMediaAction(action: String, value: Long) {
+        if (action == "stop") {
+            stopMedia()
+            return
+        }
+        mediaTab?.webView?.evaluateJavascript(
+            "window.__pulsoMedia && __pulsoMedia('$action', ${value / 1000.0})", null
+        )
+    }
+
+    private fun stopMedia() {
+        PlaybackService.stop()
+        val tab = mediaTab ?: return
+        mediaTab = null
+        tab.webView.evaluateJavascript("window.__pulsoMedia && __pulsoMedia('stop')", null)
+        tab.webView.keepPlaying = false
+        if (tab === currentTab && !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            tab.webView.onPause()
         }
     }
 
@@ -457,6 +521,7 @@ class MainActivity : AppCompatActivity() {
     private fun closeTab(tab: BrowserTab) {
         val index = tabs.indexOf(tab)
         if (index < 0) return
+        if (tab === mediaTab) stopMedia()
         tabs.removeAt(index)
         tab.translating = false
         tab.pageNumber++
@@ -634,6 +699,7 @@ class MainActivity : AppCompatActivity() {
             if (url != HomePage.BASE_URL) {
                 tab.console.clear()
                 tab.pageNumber++
+                if (tab === mediaTab && !isYouTube(url)) stopMedia()
                 tab.isHome = false
                 tab.url = url
                 if (prefs.blockAds && tab.adScript == null) {
@@ -1487,7 +1553,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
-        currentTab?.webView?.onPause()
+        if (currentTab !== mediaTab) currentTab?.webView?.onPause()
         CookieManager.getInstance().flush()
         saveSession()
     }
@@ -1529,6 +1595,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         unregisterReceiver(downloadReceiver)
+        stopMedia()
+        PlaybackService.controller = null
         if (prefs.clearOnExit) {
             CookieManager.getInstance().removeAllCookies(null)
             CookieManager.getInstance().flush()
@@ -1546,6 +1614,14 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val INCOGNITO_PROFILE = "incognito"
+        private val YOUTUBE_ORIGINS = setOf("https://youtube.com", "https://*.youtube.com")
+        private val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
+
+        private fun isYouTube(url: String): Boolean {
+            val host = Uri.parse(url).host ?: return false
+            return host == "youtube.com" || host.endsWith(".youtube.com")
+        }
+
         const val ACTION_UPDATE = "com.obscura.browser.UPDATE"
 
         const val DESKTOP_USER_AGENT =
