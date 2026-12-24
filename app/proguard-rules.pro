@@ -1,0 +1,2 @@
+-keepclassmembers class com.obscura.browser.** { *; }
+-dontwarn org.chromium.**

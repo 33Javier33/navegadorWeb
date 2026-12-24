@@ -1,1 +1,90 @@
-# navegadorWeb
+<p align="center">
+  <img src="docs/icon.png" alt="Obscura" width="96" />
+</p>
+
+<h1 align="center">Obscura para Android</h1>
+
+<p align="center">
+  Navegador web oscuro, rápido y minimalista para Android.<br>
+  Inspirado en <a href="https://github.com/h4ckf0r0day/obscura">obscura</a> · por <b>Carlos P. Nauto Interactive</b>
+</p>
+
+---
+
+## Descargar e instalar
+
+1. Descarga el APK desde [**Releases**](https://github.com/33Javier33/navegadorWeb/releases/latest)
+   (o usa `dist/obscura-1.0.2.apk` de este repositorio).
+2. Abre el archivo en el móvil y permite «instalar apps de origen desconocido» cuando Android lo pida.
+3. Abre **Obscura** y navega.
+
+Requisitos: Android 7.0 (API 24) o superior, con Android System WebView actualizado.
+
+## Funciones
+
+| | |
+|---|---|
+| **Interfaz 100 % oscura** | Paleta negra/gris con acento violeta, sin destellos blancos |
+| **Modo oscuro forzado** | Oscurece las webs que no tienen tema oscuro propio (algorithmic darkening) |
+| **Pestañas** | Varias pestañas simultáneas con selector y contador |
+| **Incógnito** | Pestañas sin historial que se identifican en la barra |
+| **Página de inicio propia** | Nueva pestaña oscura con buscador y accesos rápidos |
+| **Marcadores e historial** | Guardado local, sin cuentas ni sincronización |
+| **Seguridad** | Solo HTTPS (sube http→https), bloqueo de rastreadores y anuncios, bloqueo de ventanas emergentes y borrado de datos al salir |
+| **Privacidad** | Bloqueo de cookies de terceros y cabecera `DNT` |
+| **Buscadores** | DuckDuckGo, Google, Brave, Startpage, Bing |
+| **Navegador predeterminado** | Puede abrir los enlaces de otras apps (RoleManager) |
+| **Extras** | Buscar en la página, modo escritorio, compartir, copiar enlace, descargas, vídeo a pantalla completa, selector de archivos, cámara/micrófono y geolocalización bajo permiso |
+
+## Compilar
+
+```bash
+export ANDROID_HOME=$HOME/Android/Sdk
+./gradlew assembleRelease
+# APK: app/build/outputs/apk/release/app-release.apk
+```
+
+Sin `keystore.properties`, la build de release se firma con la clave de depuración
+(instalable, ideal para uso propio). Para firmar con tu propia clave crea
+`keystore.properties` en la raíz:
+
+```properties
+storeFile=release-keystore.jks
+storePassword=********
+keyAlias=obscura
+keyPassword=********
+```
+
+Cada push a `main` compila el APK en GitHub Actions y lo publica como artifact;
+los tags `v*` además crean una Release con el APK adjunto.
+
+## Estructura
+
+```
+app/src/main/java/com/obscura/browser/
+├── MainActivity.kt      # WebView, pestañas, menú, descargas, permisos
+├── HomePage.kt          # Página de inicio y de error (HTML oscuro embebido)
+├── SettingsActivity.kt  # Motor de búsqueda, privacidad, datos
+├── PagesActivity.kt     # Marcadores e historial
+├── Prefs.kt / Store.kt  # Preferencias y almacenamiento local
+└── Adapters.kt          # Listas de menú, pestañas y páginas
+```
+
+## Privacidad
+
+Todo se guarda en el dispositivo (SharedPreferences y el almacenamiento de WebView).
+La app no incluye analítica, publicidad ni conexiones propias: solo las webs que visitas.
+
+## Marca
+
+Desarrollado y publicado por **Carlos P. Nauto Interactive**.
+La marca aparece en el menú de la app, en la página de inicio, en los ajustes
+y en el diálogo «Acerca de».
+
+## Licencia y aviso
+
+© 2026 Carlos P. Nauto Interactive. Código bajo [Apache License 2.0](LICENSE). Ver [NOTICE](NOTICE).
+
+Proyecto independiente y **no oficial**: el nombre y el logotipo de Obscura se usan
+solo para identificar la inspiración. No está afiliado ni respaldado por el proyecto
+Obscura. El motor de navegación es Android System WebView, no el motor Rust de Obscura.

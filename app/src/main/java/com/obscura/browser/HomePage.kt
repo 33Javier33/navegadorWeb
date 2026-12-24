@@ -1,0 +1,148 @@
+package com.obscura.browser
+
+object HomePage {
+
+    const val BASE_URL = "https://obscura.home/"
+
+    private data class QuickLink(val label: String, val monogram: String, val url: String)
+
+    private val quickLinks = listOf(
+        QuickLink("Wikipedia", "W", "https://es.wikipedia.org/"),
+        QuickLink("GitHub", "G", "https://github.com/"),
+        QuickLink("Reddit", "R", "https://www.reddit.com/"),
+        QuickLink("YouTube", "Y", "https://m.youtube.com/"),
+        QuickLink("HN", "H", "https://news.ycombinator.com/"),
+        QuickLink("Obscura", "O", "https://obscura.sh/"),
+    )
+
+    fun html(engine: SearchEngine, recent: List<PageEntry>, brand: String): String {
+        val tiles = quickLinks.joinToString("") { link ->
+            """<a class="tile" href="${escape(link.url)}"><span class="mono">${link.monogram}</span>${escape(link.label)}</a>"""
+        }
+        val recentBlock = if (recent.isEmpty()) "" else """
+            <div class="section">
+              <h2>Marcadores</h2>
+              <div class="recent">
+                ${recent.take(5).joinToString("") { entry ->
+                    """<a href="${escape(entry.url)}"><span class="dot">${monogram(entry.title)}</span>${escape(entry.title)}</a>"""
+                }}
+              </div>
+            </div>
+        """
+        return TEMPLATE
+            .replace("__ACTION__", escape(engine.actionUrl))
+            .replace("__PARAM__", escape(engine.queryParam))
+            .replace("__ENGINE__", escape(engine.label))
+            .replace("__TILES__", tiles)
+            .replace("__RECENT__", recentBlock)
+            .replace("__BRAND__", escape(brand))
+    }
+
+    fun errorHtml(url: String, title: String, detail: String, retryLabel: String): String = """
+        <!doctype html><html><head><meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <style>
+        body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;
+        background:radial-gradient(120% 70% at 50% -10%, #1B1526 0%, #0B0C10 55%, #08090B 100%);
+        color:#ECEDEF;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;padding:32px;text-align:center}
+        .ring{width:54px;height:54px;border-radius:18px;border:2px solid #8C7BFF;opacity:.85;display:flex;
+        align-items:center;justify-content:center;font-size:24px;color:#8C7BFF;margin-bottom:22px}
+        h1{font-size:18px;font-weight:600;margin:0 0 8px}
+        p{color:#868D98;font-size:13px;line-height:1.6;margin:0 0 6px;max-width:420px}
+        code{color:#5F6672;font-size:11px;word-break:break-all}
+        a{display:inline-block;margin-top:20px;padding:11px 26px;border-radius:22px;background:#8C7BFF;
+        color:#0A0912;text-decoration:none;font-size:13px;font-weight:600}
+        </style></head><body>
+        <div class="ring">!</div>
+        <h1>${escape(title)}</h1>
+        <p>${escape(detail)}</p>
+        <p><code>${escape(url)}</code></p>
+        <a href="obscura:retry">${escape(retryLabel)}</a>
+        </body></html>
+    """.trimIndent()
+
+    private fun monogram(title: String): String =
+        title.trim().firstOrNull()?.uppercase() ?: "•"
+
+    private fun escape(value: String): String = value
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+        .replace("'", "&#39;")
+
+    private val TEMPLATE = """
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Obscura</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: #08090B;
+    background-image: radial-gradient(120% 70% at 50% -10%, #1A1430 0%, #0B0C10 55%, #08090B 100%);
+    color: #ECEDEF;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 100vh; padding: 34px 20px 26px;
+  }
+  .mark { width: 72px; height: 72px; opacity: .96; }
+  .brand { margin-top: 18px; font-size: 18px; letter-spacing: .44em; text-transform: uppercase; font-weight: 600; padding-left: .44em; }
+  .tag { margin-top: 9px; color: #868D98; font-size: 12.5px; letter-spacing: .03em; }
+  form { width: 100%; max-width: 520px; margin-top: 26px; position: relative; }
+  input[type=search] {
+    width: 100%; height: 52px; border-radius: 26px; border: 1px solid #272C35; background: #12151A;
+    color: #ECEDEF; font-size: 15px; padding: 0 54px 0 46px; outline: none; -webkit-appearance: none;
+  }
+  input[type=search]::placeholder { color: #5F6672; }
+  input[type=search]:focus { border-color: #8C7BFF; background: #151821; }
+  .go {
+    position: absolute; right: 6px; top: 6px; width: 40px; height: 40px; border-radius: 20px; border: 0;
+    background: #8C7BFF; color: #0A0912; font-size: 17px; font-weight: 700; line-height: 1;
+  }
+  .glass { position: absolute; left: 16px; top: 16px; width: 20px; height: 20px; opacity: .5; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; max-width: 520px; margin-top: 22px; }
+  .tile {
+    display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 6px; border-radius: 16px;
+    background: #101318; border: 1px solid #1F242C; text-decoration: none; color: #C9CDD4;
+    font-size: 11.5px; letter-spacing: .02em;
+  }
+  .tile:active { background: #171B22; }
+  .mono {
+    width: 34px; height: 34px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700; background: #1A1E25; color: #8C7BFF;
+  }
+  .section { width: 100%; max-width: 520px; margin-top: 24px; }
+  .section h2 { font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: #5F6672; margin: 0 0 8px 2px; font-weight: 600; }
+  .recent a { display: flex; align-items: center; gap: 11px; padding: 10px 10px; border-radius: 12px; text-decoration: none; color: #C9CDD4; font-size: 13px; }
+  .recent a:active { background: #12151A; }
+  .dot { width: 22px; height: 22px; border-radius: 8px; background: #1A1E25; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #8C7BFF; flex: none; }
+  footer { margin-top: auto; padding-top: 28px; color: #5B626D; font-size: 10px; letter-spacing: .12em; text-align: center; line-height: 1.9; }
+  footer .sub { color: #3C424B; font-size: 9px; }
+</style>
+</head>
+<body>
+  <svg class="mark" viewBox="0 0 100 100" aria-hidden="true">
+    <path fill="#ffffff" fill-rule="evenodd"
+      d="M30 6h42l22 22v42c0 13.3-10.7 24-24 24H30C16.7 94 6 83.3 6 70V30C6 16.7 16.7 6 30 6Zm4 26h32v36H34V32Z" />
+  </svg>
+  <div class="brand">Obscura</div>
+  <div class="tag">Navegador privado · __ENGINE__</div>
+  <form action="__ACTION__" method="get" autocomplete="off">
+    <svg class="glass" viewBox="0 0 24 24" fill="#ECEDEF" aria-hidden="true">
+      <path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5Zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14Z"/>
+    </svg>
+    <input type="search" name="__PARAM__" placeholder="Buscar en la web" autocomplete="off" spellcheck="false" enterkeyhint="go">
+    <button class="go" type="submit" aria-label="Buscar">&#8594;</button>
+  </form>
+  <div class="grid">__TILES__</div>
+  __RECENT__
+  <footer>&copy; 2026 __BRAND__<br><span class="sub">INSPIRADO EN OBSCURA · OBSCURA.SH</span></footer>
+</body>
+</html>
+""".trimIndent()
+}

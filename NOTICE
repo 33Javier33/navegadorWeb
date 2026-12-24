@@ -1,0 +1,19 @@
+Obscura for Android
+===================
+
+An independent, unofficial Android web browser with a dark interface,
+inspired by the Obscura project (https://github.com/h4ckf0r0day/obscura)
+and its Apache-2.0 licensed browser engine.
+
+The Obscura name and logo are used for identification purposes only.
+This app is not affiliated with, endorsed by, or supported by the
+Obscura project or its authors. It contains no code from the Obscura
+engine; the browser core is Android System WebView.
+
+Copyright 2026 Carlos P. Nauto Interactive
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
