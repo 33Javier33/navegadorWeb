@@ -5,10 +5,12 @@ import android.annotation.SuppressLint
 import android.app.DownloadManager
 import android.app.SearchManager
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
@@ -28,6 +30,7 @@ import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
 import android.webkit.DownloadListener
 import android.webkit.GeolocationPermissions
+import android.webkit.MimeTypeMap
 import android.webkit.PermissionRequest
 import android.webkit.SslErrorHandler
 import android.webkit.URLUtil
@@ -54,12 +57,14 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
 import java.io.ByteArrayInputStream
 
 class MainActivity : AppCompatActivity() {
@@ -87,6 +92,21 @@ class MainActivity : AppCompatActivity() {
     private var pendingPermissionRequest: PermissionRequest? = null
     private var customView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
+
+    private val activeDownloads = mutableSetOf<Long>()
+    private var finishedDownload: Long? = null
+
+    private val downloadReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+            if (!activeDownloads.remove(id)) return
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                offerToOpen(id)
+            } else {
+                finishedDownload = id
+            }
+        }
+    }
 
     private var appliedJs: Boolean? = null
     private var appliedDark: Boolean? = null
@@ -142,6 +162,13 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         bindViews()
         setupListeners()
+        // El aviso lo envía el proveedor de descargas, que es otra app: debe ser EXPORTED.
+        ContextCompat.registerReceiver(
+            this,
+            downloadReceiver,
+            IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+            ContextCompat.RECEIVER_EXPORTED
+        )
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = handleBack()
         })
@@ -923,10 +950,55 @@ class MainActivity : AppCompatActivity() {
                     URLUtil.guessFileName(url, contentDisposition, mimeType)
                 )
             }
-            (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+            activeDownloads += (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
             toast(R.string.download_started)
         } catch (e: Exception) {
             toast(R.string.download_failed)
+        }
+    }
+
+    private fun offerToOpen(id: Long) {
+        val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val name = manager.query(DownloadManager.Query().setFilterById(id))?.use { cursor ->
+            if (!cursor.moveToFirst()) return
+            val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+            if (status != DownloadManager.STATUS_SUCCESSFUL) {
+                toast(R.string.download_failed)
+                return
+            }
+            val local = cursor.getString(
+                cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI)
+            )
+            local?.let { Uri.parse(it).lastPathSegment }
+                ?: cursor.getString(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE))
+        }.orEmpty()
+        Snackbar.make(webContainer, getString(R.string.download_complete, name), 10_000)
+            .setAnchorView(R.id.bottomBar)
+            .setBackgroundTint(ContextCompat.getColor(this, R.color.surface2))
+            .setTextColor(ContextCompat.getColor(this, R.color.text))
+            .setActionTextColor(ContextCompat.getColor(this, R.color.accent))
+            .setAction(R.string.open) { openDownload(manager, id, name) }
+            .show()
+    }
+
+    private fun openDownload(manager: DownloadManager, id: Long, name: String) {
+        val uri = manager.getUriForDownloadedFile(id)
+        if (uri == null) {
+            toast(R.string.cannot_open_file)
+            return
+        }
+        // Muchos servidores envían un tipo genérico; la extensión identifica mejor el archivo.
+        val type = MimeTypeMap.getSingleton()
+            .getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())
+            ?: manager.getMimeTypeForDownloadedFile(id)
+            ?: "*/*"
+        val view = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, type)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            startActivity(view)
+        } catch (e: Exception) {
+            toast(R.string.cannot_open_file)
         }
     }
 
@@ -957,6 +1029,10 @@ class MainActivity : AppCompatActivity() {
             it.webView.settings.setSupportMultipleWindows(!prefs.blockPopups)
         }
         applyPrefsChanges()
+        finishedDownload?.let {
+            finishedDownload = null
+            offerToOpen(it)
+        }
     }
 
     private fun applyPrefsChanges() {
@@ -977,6 +1053,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        unregisterReceiver(downloadReceiver)
         if (prefs.clearOnExit) {
             CookieManager.getInstance().removeAllCookies(null)
             CookieManager.getInstance().flush()

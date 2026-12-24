@@ -53,6 +53,9 @@
     <string name="page_not_found">This page can\'t be opened</string>
     <string name="error_hint">Check your connection or the address</string>
     <string name="retry">Retry</string>
+    <string name="download_complete">Downloaded: %1$s</string>
+    <string name="open">Open</string>
+    <string name="cannot_open_file">No app can open this file</string>
     <string name="download_started">Download started</string>
     <string name="bookmark_added">Bookmark added</string>
     <string name="bookmark_removed">Bookmark removed</string>
