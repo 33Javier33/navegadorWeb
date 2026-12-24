@@ -157,4 +157,7 @@
     <string name="open_in_pulsomusic">Open in PulsoMusic</string>
     <string name="open_in_pulsomedia">Open in PulsoMedia</string>
     <string name="pulso_app_failed">The app could not be opened</string>
+    <string name="share_playlist">Share playlist</string>
+    <string name="songs">%1$d songs</string>
+    <string name="playlist_not_read">The songs of the playlist could not be read</string>
 </resources>

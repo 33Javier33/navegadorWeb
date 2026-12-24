@@ -91,6 +91,102 @@
     window.PulsoMedia.postMessage(JSON.stringify({ share: url, title: title }));
   }
 
+  function text(value) {
+    if (!value) return '';
+    return value.simpleText || value.content ||
+      (value.runs || []).map(function (run) { return run.text; }).join('');
+  }
+
+  // Busca las canciones en la respuesta de YouTube, sin depender de dónde las ponga.
+  function findTracks(node, tracks) {
+    if (!node || typeof node !== 'object') return;
+    var item = node.playlistPanelVideoRenderer || node.playlistVideoRenderer;
+    if (item && item.videoId) {
+      tracks.push([item.videoId, text(item.title), text(item.shortBylineText || item.longBylineText)]);
+      return;
+    }
+    Object.keys(node).forEach(function (key) {
+      if (key !== 'counterpart') findTracks(node[key], tracks);
+    });
+  }
+
+  function findTitle(node) {
+    if (!node || typeof node !== 'object') return '';
+    if (node.playlist && node.playlist.contents && node.playlist.title) {
+      return typeof node.playlist.title === 'string' ? node.playlist.title : text(node.playlist.title);
+    }
+    var keys = Object.keys(node);
+    for (var i = 0; i < keys.length; i++) {
+      var found = findTitle(node[keys[i]]);
+      if (found) return found;
+    }
+    return '';
+  }
+
+  // Las canciones que se ven en la página, por si YouTube no responde.
+  function visibleTracks(list) {
+    var tracks = [];
+    document.querySelectorAll('a[href*="/watch?"]').forEach(function (link) {
+      var params = new URL(link.href).searchParams;
+      if (params.get('list') !== list || !params.get('v')) return;
+      var title = link.querySelector('h3,h4,[class*=headline],[class*=title]');
+      if (title && title.textContent.trim()) tracks.push([params.get('v'), title.textContent.trim(), '']);
+    });
+    return tracks;
+  }
+
+  function sharePlaylist(list) {
+    var title = '';
+    var tracks = [];
+    var abort = new AbortController();
+    var timer = setTimeout(function () { abort.abort(); }, 8000);
+    Promise.resolve().then(function () {
+      var body = { context: window.ytcfg.get('INNERTUBE_CONTEXT'), playlistId: list };
+      var current = new URLSearchParams(location.search);
+      if (current.get('list') === list && current.get('v')) body.videoId = current.get('v');
+      return fetch('/youtubei/v1/next?prettyPrint=false&key=' + window.ytcfg.get('INNERTUBE_API_KEY'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: abort.signal
+      });
+    }).then(function (response) { return response.json(); }).then(function (data) {
+      title = findTitle(data);
+      findTracks(data, tracks);
+    }).catch(function () {}).then(function () {
+      clearTimeout(timer);
+      if (!tracks.length) tracks = visibleTracks(list);
+      var seen = {};
+      tracks = tracks.filter(function (track) {
+        if (!track[1] || seen[track[0]]) return false;
+        return (seen[track[0]] = true);
+      });
+      window.PulsoMedia.postMessage(JSON.stringify({
+        share: 'https://www.youtube.com/playlist?list=' + encodeURIComponent(list),
+        title: title || document.title.replace(/ - YouTube$/, ''),
+        tracks: tracks.slice(0, 500)
+      }));
+    });
+  }
+
+  // La opción «Compartir playlist» de los menús, sea cual sea el elemento que use YouTube.
+  window.addEventListener('click', function (event) {
+    var list = new URLSearchParams(location.search).get('list');
+    if (!list || !window.PulsoMedia) return;
+    var node = event.target;
+    for (var i = 0; node && node.textContent !== undefined && i < 6; i++, node = node.parentElement) {
+      var label = node.textContent.trim();
+      if (label.length > 60) return;
+      if (!/^(compartir|share) (la |the )?(playlist|lista)/i.test(label)) continue;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      var overlay = document.querySelector('bottom-sheet-overlay,.bottom-sheet-overlay,c3-overlay button,.c3-overlay');
+      if (overlay) overlay.click();
+      sharePlaylist(list);
+      return;
+    }
+  }, true);
+
   window.addEventListener('click', function (event) {
     var button = event.target.closest && event.target.closest('button,a,[role=button],[aria-label]');
     if (!button || !window.PulsoMedia) return;
@@ -109,7 +205,10 @@
   if (!navigator.share) {
     navigator.share = function (data) {
       if (!data || !data.url || !window.PulsoMedia) return Promise.reject(new TypeError('url'));
-      share(new URL(data.url, location.href).href, data.title || '');
+      var url = new URL(data.url, location.href);
+      var list = url.searchParams.get('list');
+      if (list && !url.searchParams.get('v')) sharePlaylist(list);
+      else share(url.href, data.title || document.title.replace(/ - YouTube$/, ''));
       return Promise.resolve();
     };
   }
@@ -119,6 +218,11 @@
       active = false;
       last = '';
       if (video) video.pause();
+      return;
+    }
+    if (action === 'playlist') {
+      var list = new URLSearchParams(location.search).get('list');
+      if (list) sharePlaylist(list);
       return;
     }
     if (!video) return;

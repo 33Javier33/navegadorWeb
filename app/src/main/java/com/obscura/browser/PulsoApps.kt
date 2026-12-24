@@ -3,6 +3,9 @@ package com.obscura.browser
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.util.Base64
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** The other Pulso apps, which can play YouTube videos. */
 enum class PulsoApp(private val packageName: String, val label: Int) {
@@ -23,10 +26,25 @@ enum class PulsoApp(private val packageName: String, val label: Int) {
         }
     }
 
+    /** Opens a whole playlist, ready to listen, save and share in the community. */
+    fun intent(playlist: PulsoPlaylist): Intent =
+        Intent(Intent.ACTION_VIEW, Uri.parse("$SITE/music/playlist/compartida?app=music#" + playlist.encode()))
+            .setPackage(packageName)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
     companion object {
         private const val SITE = "https://peliculas-neon.vercel.app"
         private val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
         private val VIDEO_PATHS = setOf("shorts", "live", "embed")
+
+        fun playlistId(url: String): String? {
+            val uri = Uri.parse(url)
+            val host = uri.host?.lowercase() ?: return null
+            if (host != "youtube.com" && !host.endsWith(".youtube.com")) return null
+            return uri.getQueryParameter("list")?.takeIf { it.isNotBlank() }
+        }
+
+        fun isVideoId(id: String): Boolean = VIDEO_ID.matches(id)
 
         /** The video of a YouTube link, or null for any other address. */
         fun videoId(url: String): String? {
@@ -41,6 +59,32 @@ enum class PulsoApp(private val packageName: String, val label: Int) {
                 else -> null
             }
             return id?.takeIf { VIDEO_ID.matches(it) }
+        }
+    }
+}
+
+class PulsoPlaylist(private val name: String, private val tracks: List<JSONObject>) {
+
+    val size: Int get() = tracks.size
+
+    /** The format of the shared playlist links of PulsoMusic: "j" and the JSON in base64. */
+    fun encode(): String {
+        val json = JSONObject().put("n", name.take(60)).put("k", JSONArray(tracks)).toString()
+        return "j" + Base64.encodeToString(
+            json.toByteArray(), Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
+        )
+    }
+
+    companion object {
+        /** Reads the [id, title, artist] list sent by the YouTube page; null when it is empty. */
+        fun parse(name: String, tracks: JSONArray): PulsoPlaylist? {
+            val songs = (0 until tracks.length()).mapNotNull { tracks.optJSONArray(it) }
+                .filter { PulsoApp.isVideoId(it.optString(0)) && it.optString(1).isNotBlank() }
+                .map {
+                    JSONObject().put("y", it.getString(0)).put("t", it.getString(1).take(140))
+                        .put("a", it.optString(2).take(80))
+                }
+            return if (songs.isEmpty()) null else PulsoPlaylist(name, songs)
         }
     }
 }

@@ -388,9 +388,12 @@ class MainActivity : AppCompatActivity() {
         val state = runCatching { JSONObject(json) }.getOrNull() ?: return
         val shared = state.optString("share")
         if (shared.isNotEmpty()) {
-            if (tab === currentTab && PulsoApp.videoId(shared) != null) {
-                showLinkMenu(tab, shared, state.optString("title"), image = "")
-            }
+            if (tab !== currentTab || !isYouTube(shared) || !shared.startsWith("https://")) return
+            val title = state.optString("title")
+            val tracks = state.optJSONArray("tracks")
+            val playlist = tracks?.let { PulsoPlaylist.parse(title, it) }
+            if (tracks != null && playlist == null) toast(R.string.playlist_not_read)
+            showLinkMenu(tab, shared, title, image = "", playlist = playlist)
             return
         }
         val playing = state.optBoolean("playing")
@@ -427,13 +430,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Adds the Pulso apps installed on the phone when the link is a YouTube video. */
-    private fun pulsoOptions(url: String): List<Pair<Int, () -> Unit>> {
-        val id = PulsoApp.videoId(url) ?: return emptyList()
+    private fun pulsoOptions(url: String, playlist: PulsoPlaylist? = null): List<Pair<Int, () -> Unit>> {
+        val id = PulsoApp.videoId(url)
+        if (id == null && playlist == null) return emptyList()
         return PulsoApp.values().filter { it.isInstalled(this) }.map { app ->
             app.label to {
                 onMediaAction("pause", 0)
                 try {
-                    startActivity(app.intent(id))
+                    startActivity(playlist?.let { app.intent(it) } ?: app.intent(id.orEmpty()))
                 } catch (e: ActivityNotFoundException) {
                     toast(R.string.pulso_app_failed)
                 }
@@ -1038,6 +1042,12 @@ class MainActivity : AppCompatActivity() {
                         action()
                     })
                 }
+                if (PulsoApp.playlistId(tab.url) != null) {
+                    add(MenuItem(R.drawable.ic_share, getString(R.string.share_playlist)) {
+                        popup.dismiss()
+                        tab.webView.evaluateJavascript("window.__pulsoMedia && __pulsoMedia('playlist')", null)
+                    })
+                }
                 add(MenuItem(R.drawable.ic_home, getString(R.string.add_to_home)) {
                     popup.dismiss()
                     addToHome(tab)
@@ -1404,7 +1414,13 @@ class MainActivity : AppCompatActivity() {
         return true
     }
 
-    private fun showLinkMenu(tab: BrowserTab, link: String, text: String, image: String) {
+    private fun showLinkMenu(
+        tab: BrowserTab,
+        link: String,
+        text: String,
+        image: String,
+        playlist: PulsoPlaylist? = null,
+    ) {
         val view = layoutInflater.inflate(R.layout.dialog_link, null)
         val dialog = MaterialAlertDialogBuilder(this).setView(view).create()
         val items = mutableListOf<MenuItem>()
@@ -1414,7 +1430,7 @@ class MainActivity : AppCompatActivity() {
                 action()
             }
         }
-        pulsoOptions(link).forEach { (label, action) -> option(R.drawable.ic_play, label, action) }
+        pulsoOptions(link, playlist).forEach { (label, action) -> option(R.drawable.ic_play, label, action) }
         if (link.startsWith("http")) {
             option(R.drawable.ic_add, R.string.open_in_new_tab) { openInBackground(tab, link) }
             if (!tab.incognito) {
@@ -1449,7 +1465,8 @@ class MainActivity : AppCompatActivity() {
 
         val address = link.ifBlank { image }
         view.findViewById<TextView>(R.id.linkTitle).text =
-            text.ifBlank { Uri.parse(address).host ?: address }
+            text.ifBlank { Uri.parse(address).host ?: address } +
+                playlist?.let { " · " + getString(R.string.songs, it.size) }.orEmpty()
         view.findViewById<TextView>(R.id.linkUrl).text = address
         val list = view.findViewById<RecyclerView>(R.id.linkList)
         list.layoutManager = LinearLayoutManager(this)

@@ -14,7 +14,7 @@
 ## Descargar e instalar
 
 1. Descarga el APK desde [**Releases**](https://github.com/33Javier33/navegadorWeb/releases/latest)
-   (o usa `dist/pulsolink-1.6.0.apk` de este repositorio).
+   (o usa `dist/pulsolink-1.7.0.apk` de este repositorio).
 2. Abre el archivo en el móvil y permite «instalar apps de origen desconocido» cuando Android lo pida.
 3. Abre **PulsoLink** y navega.
 
@@ -35,7 +35,7 @@ Requisitos: Android 7.0 (API 24) o superior, con Android System WebView actualiz
 | **Traducción** | Traduce páginas al español en el propio teléfono, a petición o siempre |
 | **Bloqueador de anuncios** | En las webs y en YouTube; se puede desactivar en Ajustes |
 | **YouTube en segundo plano** | Sigue sonando fuera de la app y con el teléfono bloqueado, con controles |
-| **PulsoMusic y PulsoMedia** | Abre en ellas los vídeos de YouTube desde Compartir, los enlaces y el menú |
+| **PulsoMusic y PulsoMedia** | Abre en ellas los vídeos y playlists de YouTube desde Compartir, los enlaces y el menú |
 | **Actualizaciones** | Avisa cuando hay una versión nueva y la descarga |
 | **Inspector** | Elementos, consola con comandos, red, almacenamiento y código de la página |
 | **Consola** | Errores de la página, con botón para copiarlos y pegarlos en Claude |
