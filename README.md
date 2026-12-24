@@ -14,7 +14,7 @@
 ## Descargar e instalar
 
 1. Descarga el APK desde [**Releases**](https://github.com/33Javier33/navegadorWeb/releases/latest)
-   (o usa `dist/obscura-1.0.2.apk` de este repositorio).
+   (o usa `dist/obscura-1.0.3.apk` de este repositorio).
 2. Abre el archivo en el móvil y permite «instalar apps de origen desconocido» cuando Android lo pida.
 3. Abre **Obscura** y navega.
 
