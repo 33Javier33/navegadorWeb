@@ -14,7 +14,7 @@
 ## Descargar e instalar
 
 1. Descarga el APK desde [**Releases**](https://github.com/33Javier33/navegadorWeb/releases/latest)
-   (o usa `dist/pulsolink-1.1.0.apk` de este repositorio).
+   (o usa `dist/pulsolink-1.2.0.apk` de este repositorio).
 2. Abre el archivo en el móvil y permite «instalar apps de origen desconocido» cuando Android lo pida.
 3. Abre **PulsoLink** y navega.
 
@@ -32,6 +32,7 @@ Requisitos: Android 7.0 (API 24) o superior, con Android System WebView actualiz
 | **Menú de enlaces** | Al mantener presionado un enlace o imagen: abrir en otra pestaña, copiar, descargar o compartir |
 | **Accesos rápidos** | Editables desde el menú de la página de inicio |
 | **Descargas** | Pantalla para abrir, compartir o borrar archivos |
+| **Inspector** | Elementos, consola con comandos, red, almacenamiento y código de la página |
 | **Consola** | Errores de la página, con botón para copiarlos y pegarlos en Claude |
 | **Marcadores e historial** | Guardado local, sin cuentas ni sincronización |
 | **Seguridad** | Solo HTTPS (sube http→https), bloqueo de rastreadores y anuncios, bloqueo de ventanas emergentes y borrado de datos al salir |

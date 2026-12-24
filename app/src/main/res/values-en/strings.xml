@@ -121,4 +121,8 @@
     <string name="tab_opened">Tab opened</string>
     <string name="view_tab">View</string>
     <string name="text_copied">Text copied</string>
+    <string name="inspect">Inspect elements</string>
+    <string name="close_inspector">Close inspector</string>
+    <string name="inspector_needs_javascript">Turn on JavaScript in Settings to use the inspector</string>
+    <string name="inspector_blocked">This page does not allow the inspector</string>
 </resources>

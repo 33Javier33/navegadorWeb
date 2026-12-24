@@ -15,5 +15,8 @@ class BrowserTab(val id: Int, val incognito: Boolean) {
     /** Restored from the previous session and not loaded yet. */
     var pending: Boolean = false
 
+    /** The page inspector stays on while browsing in this tab. */
+    var inspecting: Boolean = false
+
     val console = ConsoleLog()
 }

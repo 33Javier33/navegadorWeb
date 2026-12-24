@@ -612,6 +612,8 @@ class MainActivity : AppCompatActivity() {
                 tab.console.clear()
                 tab.isHome = false
                 tab.url = url
+                // Cuanto antes se inicia, más peticiones y mensajes captura.
+                if (tab.inspecting) openInspector(tab, show = false)
             }
             if (tab === currentTab) {
                 progress.visibility = View.VISIBLE
@@ -631,6 +633,9 @@ class MainActivity : AppCompatActivity() {
                 !url.startsWith(HomePage.BASE_URL)
             ) {
                 store.addHistory(view.title ?: tab.url, tab.url)
+            }
+            if (tab.inspecting && url.startsWith("http") && !url.startsWith(HomePage.BASE_URL)) {
+                openInspector(tab, show = false)
             }
         }
 
@@ -915,6 +920,15 @@ class MainActivity : AppCompatActivity() {
                     popup.dismiss()
                     addToHome(tab)
                 })
+                add(
+                    MenuItem(
+                        R.drawable.ic_inspect,
+                        getString(if (tab.inspecting) R.string.close_inspector else R.string.inspect)
+                    ) {
+                        popup.dismiss()
+                        toggleInspector(tab)
+                    }
+                )
                 add(MenuItem(R.drawable.ic_code, getString(R.string.console)) {
                     popup.dismiss()
                     showConsole(tab)
@@ -985,6 +999,27 @@ class MainActivity : AppCompatActivity() {
             quickLinks.save(links + QuickLink(QuickLinks.shortLabel(tab.title, tab.url), tab.url))
         }
         toast(R.string.added_to_home)
+    }
+
+    private fun toggleInspector(tab: BrowserTab) {
+        if (!tab.inspecting && !prefs.javascript) {
+            toast(R.string.inspector_needs_javascript)
+            return
+        }
+        tab.inspecting = !tab.inspecting
+        // Permite usar también las herramientas de Chrome desde un computador conectado por USB.
+        WebView.setWebContentsDebuggingEnabled(tabs.any { it.inspecting })
+        if (tab.inspecting) {
+            openInspector(tab, show = true)
+        } else {
+            tab.webView.evaluateJavascript(Inspector.CLOSE_SCRIPT, null)
+        }
+    }
+
+    private fun openInspector(tab: BrowserTab, show: Boolean) {
+        tab.webView.evaluateJavascript(Inspector.openScript(this, show)) { result ->
+            if (show && result != Inspector.OPENED) toast(R.string.inspector_blocked)
+        }
     }
 
     private fun showConsole(tab: BrowserTab) {

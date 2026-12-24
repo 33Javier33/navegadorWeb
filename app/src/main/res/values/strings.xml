@@ -121,4 +121,8 @@
     <string name="tab_opened">Pestaña abierta</string>
     <string name="view_tab">Ver</string>
     <string name="text_copied">Texto copiado</string>
+    <string name="inspect">Inspeccionar elementos</string>
+    <string name="close_inspector">Cerrar inspector</string>
+    <string name="inspector_needs_javascript">Activa JavaScript en Ajustes para usar el inspector</string>
+    <string name="inspector_blocked">Esta página no permite abrir el inspector</string>
 </resources>
