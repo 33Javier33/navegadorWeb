@@ -386,6 +386,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun onMediaState(tab: BrowserTab, json: String) {
         val state = runCatching { JSONObject(json) }.getOrNull() ?: return
+        val shared = state.optString("share")
+        if (shared.isNotEmpty()) {
+            if (tab === currentTab && PulsoApp.videoId(shared) != null) {
+                showLinkMenu(tab, shared, state.optString("title"), image = "")
+            }
+            return
+        }
         val playing = state.optBoolean("playing")
         if (tab !in tabs) return
         if (mediaTab !== tab) {
@@ -417,6 +424,21 @@ class MainActivity : AppCompatActivity() {
         mediaTab?.webView?.evaluateJavascript(
             "window.__pulsoMedia && __pulsoMedia('$action', ${value / 1000.0})", null
         )
+    }
+
+    /** Adds the Pulso apps installed on the phone when the link is a YouTube video. */
+    private fun pulsoOptions(url: String): List<Pair<Int, () -> Unit>> {
+        val id = PulsoApp.videoId(url) ?: return emptyList()
+        return PulsoApp.values().filter { it.isInstalled(this) }.map { app ->
+            app.label to {
+                onMediaAction("pause", 0)
+                try {
+                    startActivity(app.intent(id))
+                } catch (e: ActivityNotFoundException) {
+                    toast(R.string.pulso_app_failed)
+                }
+            }
+        }
     }
 
     private fun stopMedia() {
@@ -1010,6 +1032,12 @@ class MainActivity : AppCompatActivity() {
                 })
             }
             if (!tab.isHome) {
+                pulsoOptions(tab.url).forEach { (label, action) ->
+                    add(MenuItem(R.drawable.ic_play, getString(label)) {
+                        popup.dismiss()
+                        action()
+                    })
+                }
                 add(MenuItem(R.drawable.ic_home, getString(R.string.add_to_home)) {
                     popup.dismiss()
                     addToHome(tab)
@@ -1386,6 +1414,7 @@ class MainActivity : AppCompatActivity() {
                 action()
             }
         }
+        pulsoOptions(link).forEach { (label, action) -> option(R.drawable.ic_play, label, action) }
         if (link.startsWith("http")) {
             option(R.drawable.ic_add, R.string.open_in_new_tab) { openInBackground(tab, link) }
             if (!tab.incognito) {

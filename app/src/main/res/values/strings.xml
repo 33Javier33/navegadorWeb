@@ -154,4 +154,7 @@
     <string name="pause">Pausar</string>
     <string name="next">Siguiente</string>
     <string name="previous">Anterior</string>
+    <string name="open_in_pulsomusic">Abrir en PulsoMusic</string>
+    <string name="open_in_pulsomedia">Abrir en PulsoMedia</string>
+    <string name="pulso_app_failed">No se pudo abrir la app</string>
 </resources>

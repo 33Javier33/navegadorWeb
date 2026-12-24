@@ -30,6 +30,9 @@
         android:required="false" />
 
     <queries>
+        <!-- PulsoMusic y PulsoMedia, para abrir en ellas los vídeos de YouTube. -->
+        <package android:name="cl.carlospnauto.music" />
+        <package android:name="cl.carlospnauto.app" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />

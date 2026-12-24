@@ -86,6 +86,34 @@
     }, 1500);
   }
 
+  // «Compartir» abre el menú de PulsoLink, que incluye PulsoMusic y PulsoMedia.
+  function share(url, title) {
+    window.PulsoMedia.postMessage(JSON.stringify({ share: url, title: title }));
+  }
+
+  window.addEventListener('click', function (event) {
+    var button = event.target.closest && event.target.closest('button,a,[role=button],[aria-label]');
+    if (!button || !window.PulsoMedia) return;
+    var label = button.getAttribute('aria-label') || '';
+    // En los menús «Compartir» puede ser de otro vídeo.
+    if (!/^(compartir|share)/i.test(label.trim()) || button.closest('[role=menu],[role=dialog]')) return;
+    var id = new URLSearchParams(location.search).get('v') ||
+      (/^\/shorts\/([\w-]{11})/.exec(location.pathname) || [])[1];
+    if (!id) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    share('https://www.youtube.com/watch?v=' + id, document.title.replace(/ - YouTube$/, ''));
+  }, true);
+
+  // El navegador de Android no trae esta función, que YouTube usa para compartir cuando existe.
+  if (!navigator.share) {
+    navigator.share = function (data) {
+      if (!data || !data.url || !window.PulsoMedia) return Promise.reject(new TypeError('url'));
+      share(new URL(data.url, location.href).href, data.title || '');
+      return Promise.resolve();
+    };
+  }
+
   window.__pulsoMedia = function (action, value) {
     if (action === 'stop') {
       active = false;
