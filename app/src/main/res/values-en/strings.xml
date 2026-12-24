@@ -111,4 +111,14 @@
     <string name="console_copied">Copied. Paste it into your chat with Claude.</string>
     <string name="clean">Clear</string>
     <string name="incognito_not_isolated">Update Android System WebView so incognito can use separate sessions</string>
+    <string name="open_in_incognito">Open in incognito tab</string>
+    <string name="copy_link_text">Copy link text</string>
+    <string name="download_link">Download link</string>
+    <string name="share_link">Share link</string>
+    <string name="open_image">Open image in new tab</string>
+    <string name="download_image">Download image</string>
+    <string name="share_image">Share image link</string>
+    <string name="tab_opened">Tab opened</string>
+    <string name="view_tab">View</string>
+    <string name="text_copied">Text copied</string>
 </resources>

@@ -111,4 +111,14 @@
     <string name="console_copied">Copiado. Pégalo en tu chat con Claude.</string>
     <string name="clean">Limpiar</string>
     <string name="incognito_not_isolated">Actualiza Android System WebView para que incógnito use sesiones separadas</string>
+    <string name="open_in_incognito">Abrir en pestaña de incógnito</string>
+    <string name="copy_link_text">Copiar texto del enlace</string>
+    <string name="download_link">Descargar enlace</string>
+    <string name="share_link">Compartir enlace</string>
+    <string name="open_image">Abrir imagen en nueva pestaña</string>
+    <string name="download_image">Descargar imagen</string>
+    <string name="share_image">Compartir enlace de la imagen</string>
+    <string name="tab_opened">Pestaña abierta</string>
+    <string name="view_tab">Ver</string>
+    <string name="text_copied">Texto copiado</string>
 </resources>

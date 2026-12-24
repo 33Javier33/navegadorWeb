@@ -19,6 +19,8 @@ import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.os.Message
 import android.text.Editable
 import android.text.TextWatcher
@@ -72,6 +74,9 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import java.io.ByteArrayInputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.concurrent.thread
 
 class MainActivity : AppCompatActivity() {
 
@@ -330,6 +335,7 @@ class MainActivity : AppCompatActivity() {
         }
         web.webViewClient = TabClient(tab)
         web.webChromeClient = TabChrome(tab)
+        web.setOnLongClickListener { onLongPress(tab) }
         web.setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
             startDownload(tab, url, userAgent, contentDisposition, mimeType)
         })
@@ -398,13 +404,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun newTab(url: String? = null, incognito: Boolean = false): BrowserTab {
+    private fun newTab(
+        url: String? = null,
+        incognito: Boolean = false,
+        select: Boolean = true,
+    ): BrowserTab {
         val tab = BrowserTab(id = nextTabId++, incognito = incognito)
         tab.webView = createWebView(tab)
         tab.webView.visibility = View.GONE
         webContainer.addView(tab.webView)
         tabs.add(tab)
-        selectTab(tab)
+        if (select) selectTab(tab) else updateUi()
         if (url.isNullOrBlank()) loadHome(tab) else load(tab, url)
         return tab
     }
@@ -1124,7 +1134,7 @@ class MainActivity : AppCompatActivity() {
         }
         try {
             val request = DownloadManager.Request(Uri.parse(url)).apply {
-                setMimeType(mimeType)
+                if (mimeType.isNotBlank()) setMimeType(mimeType)
                 addRequestHeader("User-Agent", userAgent)
                 cookieManager(tab).getCookie(url)?.let { addRequestHeader("Cookie", it) }
                 setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
@@ -1137,6 +1147,129 @@ class MainActivity : AppCompatActivity() {
             toast(R.string.download_started)
         } catch (e: Exception) {
             toast(R.string.download_failed)
+        }
+    }
+
+    /** Returns false when there is no link or image, so the page can select text as usual. */
+    private fun onLongPress(tab: BrowserTab): Boolean {
+        val hit = tab.webView.hitTestResult
+        val isImage = hit.type == WebView.HitTestResult.IMAGE_TYPE ||
+            hit.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE
+        val isLink = hit.type == WebView.HitTestResult.SRC_ANCHOR_TYPE ||
+            hit.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE
+        if (!isImage && !isLink) return false
+        val handler = Handler(Looper.getMainLooper()) { message ->
+            if (!isFinishing && tab === currentTab) {
+                showLinkMenu(
+                    tab,
+                    link = if (isLink) message.data.getString("url").orEmpty() else "",
+                    text = message.data.getString("title").orEmpty().trim(),
+                    image = if (isImage) message.data.getString("src") ?: hit.extra.orEmpty() else "",
+                )
+            }
+            true
+        }
+        tab.webView.requestFocusNodeHref(handler.obtainMessage())
+        return true
+    }
+
+    private fun showLinkMenu(tab: BrowserTab, link: String, text: String, image: String) {
+        val view = layoutInflater.inflate(R.layout.dialog_link, null)
+        val dialog = MaterialAlertDialogBuilder(this).setView(view).create()
+        val items = mutableListOf<MenuItem>()
+        fun option(icon: Int, label: Int, action: () -> Unit) {
+            items += MenuItem(icon, getString(label)) {
+                dialog.dismiss()
+                action()
+            }
+        }
+        if (link.startsWith("http")) {
+            option(R.drawable.ic_add, R.string.open_in_new_tab) { openInBackground(tab, link) }
+            if (!tab.incognito) {
+                option(R.drawable.ic_incognito, R.string.open_in_incognito) {
+                    newTab(link, incognito = true)
+                    if (!incognitoIsolated) toast(R.string.incognito_not_isolated)
+                }
+            }
+        }
+        if (link.isNotBlank() && !link.startsWith("javascript:")) {
+            option(R.drawable.ic_copy, R.string.copy_link) { copyUrl(link) }
+            if (text.isNotBlank()) {
+                option(R.drawable.ic_copy, R.string.copy_link_text) { copyText(text) }
+            }
+        }
+        if (link.startsWith("http")) {
+            option(R.drawable.ic_download, R.string.download_link) { downloadLink(tab, link) }
+            if (!store.isBookmarked(link)) {
+                option(R.drawable.ic_star_outline, R.string.add_bookmark) {
+                    store.toggleBookmark(text, link)
+                    toast(R.string.bookmark_added)
+                }
+            }
+            option(R.drawable.ic_share, R.string.share_link) { shareUrl(link) }
+        }
+        if (image.startsWith("http")) {
+            option(R.drawable.ic_globe, R.string.open_image) { openInBackground(tab, image) }
+            option(R.drawable.ic_download, R.string.download_image) { downloadLink(tab, image) }
+            option(R.drawable.ic_share, R.string.share_image) { shareUrl(image) }
+        }
+        if (items.isEmpty()) return
+
+        val address = link.ifBlank { image }
+        view.findViewById<TextView>(R.id.linkTitle).text =
+            text.ifBlank { Uri.parse(address).host ?: address }
+        view.findViewById<TextView>(R.id.linkUrl).text = address
+        val list = view.findViewById<RecyclerView>(R.id.linkList)
+        list.layoutManager = LinearLayoutManager(this)
+        list.adapter = MenuAdapter(items) { it.action() }
+        dialog.show()
+    }
+
+    /** Links opened from an incognito tab stay in incognito. */
+    private fun openInBackground(from: BrowserTab, url: String) {
+        val tab = newTab(url, incognito = from.incognito, select = false)
+        Snackbar.make(webContainer, R.string.tab_opened, Snackbar.LENGTH_LONG)
+            .setAnchorView(R.id.bottomBar)
+            .setBackgroundTint(ContextCompat.getColor(this, R.color.surface2))
+            .setTextColor(ContextCompat.getColor(this, R.color.text))
+            .setActionTextColor(ContextCompat.getColor(this, R.color.accent))
+            .setAction(R.string.view_tab) { if (tab in tabs) selectTab(tab) }
+            .show()
+    }
+
+    private fun copyText(text: String) {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("text", text))
+        toast(R.string.text_copied)
+    }
+
+    /** Asks the server for the file type first, so the file is saved with the right name. */
+    private fun downloadLink(tab: BrowserTab, link: String) {
+        val url = if (prefs.httpsOnly) upgradeToHttps(link) else link
+        val userAgent = tab.webView.settings.userAgentString
+        val cookies = cookieManager(tab).getCookie(url)
+        thread {
+            var disposition = ""
+            var type = ""
+            runCatching {
+                val connection = URL(url).openConnection() as HttpURLConnection
+                try {
+                    connection.requestMethod = "HEAD"
+                    connection.connectTimeout = 6000
+                    connection.readTimeout = 6000
+                    connection.setRequestProperty("User-Agent", userAgent)
+                    cookies?.let { connection.setRequestProperty("Cookie", it) }
+                    if (connection.responseCode in 200..299) {
+                        disposition = connection.getHeaderField("Content-Disposition").orEmpty()
+                        type = connection.contentType.orEmpty().substringBefore(';').trim()
+                    }
+                } finally {
+                    connection.disconnect()
+                }
+            }
+            runOnUiThread {
+                if (!isDestroyed && tab in tabs) startDownload(tab, url, userAgent, disposition, type)
+            }
         }
     }
 
