@@ -94,5 +94,15 @@
             android:name=".PagesActivity"
             android:exported="false"
             android:label="@string/bookmarks" />
+
+        <activity
+            android:name=".DownloadsActivity"
+            android:exported="false"
+            android:label="@string/downloads" />
+
+        <activity
+            android:name=".QuickLinksActivity"
+            android:exported="false"
+            android:label="@string/quick_links" />
     </application>
 </manifest>

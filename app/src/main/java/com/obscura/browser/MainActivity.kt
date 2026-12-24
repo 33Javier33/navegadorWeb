@@ -13,6 +13,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.Typeface
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Build
@@ -27,10 +28,10 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.DownloadListener
 import android.webkit.GeolocationPermissions
-import android.webkit.MimeTypeMap
 import android.webkit.PermissionRequest
 import android.webkit.SslErrorHandler
 import android.webkit.URLUtil
@@ -49,6 +50,7 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -60,7 +62,9 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.webkit.ProfileStore
 import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -71,6 +75,9 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var prefs: Prefs
     private lateinit var store: Store
+    private lateinit var session: Session
+    private lateinit var quickLinks: QuickLinks
+    private lateinit var downloads: Downloads
 
     private lateinit var webContainer: FrameLayout
     private lateinit var fullscreenContainer: FrameLayout
@@ -113,6 +120,16 @@ class MainActivity : AppCompatActivity() {
     private var appliedThirdParty: Boolean? = null
 
     private val mobileUserAgent: String by lazy { WebSettings.getDefaultUserAgent(this) }
+
+    /** Old WebView versions cannot keep separate cookies and storage for incognito tabs. */
+    private val incognitoIsolated: Boolean by lazy {
+        WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
+    }
+
+    private val quickLinksLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            currentTab?.let { if (it.isHome) loadHome(it) }
+        }
 
     private val pagesLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -159,6 +176,9 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
         store = Store(this)
+        session = Session(this)
+        quickLinks = QuickLinks(this)
+        downloads = Downloads(this)
         setContentView(R.layout.activity_main)
         bindViews()
         setupListeners()
@@ -172,7 +192,19 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = handleBack()
         })
-        openFromIntent(intent)
+        discardOldIncognitoData()
+        openInitialTabs(savedInstanceState != null)
+    }
+
+    private fun openInitialTabs(recreated: Boolean) {
+        // Al volver desde Recientes, Android repite el enlace original: no hay que abrirlo otra vez.
+        val replayed = recreated ||
+            intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        val external = !replayed && intent.action in setOf(
+            Intent.ACTION_VIEW, Intent.ACTION_SEND, Intent.ACTION_WEB_SEARCH
+        )
+        val restored = restoreTabs(select = !external)
+        if (external || !restored) openFromIntent(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -263,6 +295,10 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     private fun createWebView(tab: BrowserTab): WebView {
         val web = WebView(this)
+        if (tab.incognito && incognitoIsolated) {
+            ProfileStore.getInstance().getOrCreateProfile(INCOGNITO_PROFILE)
+            WebViewCompat.setProfile(web, INCOGNITO_PROFILE)
+        }
         web.layoutParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
@@ -286,16 +322,66 @@ class MainActivity : AppCompatActivity() {
         settings.cacheMode = WebSettings.LOAD_DEFAULT
         settings.userAgentString = if (tab.desktop) DESKTOP_USER_AGENT else mobileUserAgent
         applyDarkMode(settings)
-        CookieManager.getInstance().apply {
+        cookieManager(tab).apply {
             setAcceptCookie(true)
             setAcceptThirdPartyCookies(web, !prefs.blockThirdPartyCookies)
         }
         web.webViewClient = TabClient(tab)
         web.webChromeClient = TabChrome(tab)
         web.setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
-            startDownload(url, userAgent, contentDisposition, mimeType)
+            startDownload(tab, url, userAgent, contentDisposition, mimeType)
         })
         return web
+    }
+
+    private fun cookieManager(tab: BrowserTab): CookieManager {
+        val profile = if (tab.incognito && incognitoIsolated) {
+            ProfileStore.getInstance().getProfile(INCOGNITO_PROFILE)
+        } else {
+            null
+        }
+        return profile?.cookieManager ?: CookieManager.getInstance()
+    }
+
+    /** Removes what a previous run left behind if the app was killed with incognito tabs open. */
+    private fun discardOldIncognitoData() {
+        if (!incognitoIsolated) return
+        runCatching { ProfileStore.getInstance().deleteProfile(INCOGNITO_PROFILE) }
+            .onFailure { clearIncognitoData() }
+    }
+
+    private fun clearIncognitoData() {
+        if (!incognitoIsolated) return
+        ProfileStore.getInstance().getProfile(INCOGNITO_PROFILE)?.apply {
+            cookieManager.removeAllCookies(null)
+            cookieManager.flush()
+            webStorage.deleteAllData()
+            geolocationPermissions.clearAll()
+        }
+    }
+
+    private fun restoreTabs(select: Boolean): Boolean {
+        if (prefs.clearOnExit) return false
+        val saved = session.load()
+        saved.forEach { entry ->
+            val tab = BrowserTab(id = nextTabId++, incognito = false)
+            tab.title = entry.title
+            tab.url = entry.url
+            tab.isHome = entry.isHome
+            tab.desktop = entry.desktop
+            tab.pending = true
+            tab.webView = createWebView(tab)
+            tab.webView.visibility = View.GONE
+            webContainer.addView(tab.webView)
+            tabs.add(tab)
+        }
+        if (saved.isEmpty()) return false
+        if (select) selectTab(tabs[saved.indexOfFirst { it.selected }.coerceAtLeast(0)])
+        return true
+    }
+
+    private fun saveSession() {
+        if (prefs.clearOnExit) session.clear() else session.save(tabs, currentTab)
     }
 
     private fun applyDarkMode(settings: WebSettings) {
@@ -326,6 +412,10 @@ class MainActivity : AppCompatActivity() {
         tabs.forEach { it.webView.visibility = if (it === tab) View.VISIBLE else View.GONE }
         syncUrlBar(tab)
         updateUi()
+        if (tab.pending) {
+            tab.pending = false
+            if (tab.isHome) loadHome(tab) else load(tab, tab.url)
+        }
     }
 
     private fun closeTab(tab: BrowserTab) {
@@ -334,7 +424,10 @@ class MainActivity : AppCompatActivity() {
         tabs.removeAt(index)
         webContainer.removeView(tab.webView)
         tab.webView.stopLoading()
+        val lastIncognito = tab.incognito && tabs.none { it.incognito }
+        if (lastIncognito && incognitoIsolated) tab.webView.clearCache(true)
         tab.webView.destroy()
+        if (lastIncognito) clearIncognitoData()
         if (tabs.isEmpty()) {
             newTab()
         } else if (currentTab === tab) {
@@ -367,7 +460,7 @@ class MainActivity : AppCompatActivity() {
         tab.loading = false
         tab.webView.loadDataWithBaseURL(
             HomePage.BASE_URL,
-            HomePage.html(prefs.searchEngine, store.bookmarks(), getString(R.string.brand)),
+            HomePage.html(prefs.searchEngine, quickLinks.all(), store.bookmarks(), getString(R.string.brand)),
             "text/html",
             "utf-8",
             null
@@ -498,6 +591,7 @@ class MainActivity : AppCompatActivity() {
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
             tab.loading = true
             if (url != HomePage.BASE_URL) {
+                tab.console.clear()
                 tab.isHome = false
                 tab.url = url
             }
@@ -527,6 +621,7 @@ class MainActivity : AppCompatActivity() {
             request: WebResourceRequest,
             error: WebResourceError,
         ) {
+            tab.console.add("red", "${error.description} (${error.errorCode})", request.url.toString())
             if (!request.isForMainFrame) return
             if (error.errorCode == ERROR_UNKNOWN) return
             val failed = request.url.toString()
@@ -552,7 +647,16 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
+        override fun onReceivedHttpError(
+            view: WebView,
+            request: WebResourceRequest,
+            errorResponse: WebResourceResponse,
+        ) {
+            tab.console.add("red", "HTTP ${errorResponse.statusCode}", request.url.toString())
+        }
+
         override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+            tab.console.add("red", "Certificado no válido", error.url)
             handler.cancel()
         }
 
@@ -570,6 +674,21 @@ class MainActivity : AppCompatActivity() {
             if (tab !== currentTab) return
             progress.progress = newProgress
             progress.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
+        }
+
+        override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+            val level = when (message.messageLevel()) {
+                ConsoleMessage.MessageLevel.ERROR -> "error"
+                ConsoleMessage.MessageLevel.WARNING -> "aviso"
+                else -> "log"
+            }
+            val source = message.sourceId().orEmpty()
+            tab.console.add(
+                level,
+                message.message().orEmpty(),
+                if (source.isBlank()) "" else "$source:${message.lineNumber()}"
+            )
+            return true
         }
 
         override fun onReceivedTitle(view: WebView, title: String?) {
@@ -749,6 +868,7 @@ class MainActivity : AppCompatActivity() {
             add(MenuItem(R.drawable.ic_incognito, getString(R.string.new_incognito_tab)) {
                 sheet.dismiss()
                 newTab(incognito = true)
+                if (!incognitoIsolated) toast(R.string.incognito_not_isolated)
             })
             add(MenuItem(R.drawable.ic_book, getString(R.string.bookmarks)) {
                 sheet.dismiss()
@@ -762,7 +882,25 @@ class MainActivity : AppCompatActivity() {
                     PagesActivity.intent(this@MainActivity, PagesActivity.MODE_HISTORY)
                 )
             })
+            add(MenuItem(R.drawable.ic_download, getString(R.string.downloads)) {
+                sheet.dismiss()
+                startActivity(Intent(this@MainActivity, DownloadsActivity::class.java))
+            })
+            if (tab.isHome) {
+                add(MenuItem(R.drawable.ic_home, getString(R.string.edit_quick_links)) {
+                    sheet.dismiss()
+                    quickLinksLauncher.launch(Intent(this@MainActivity, QuickLinksActivity::class.java))
+                })
+            }
             if (!tab.isHome) {
+                add(MenuItem(R.drawable.ic_home, getString(R.string.add_to_home)) {
+                    sheet.dismiss()
+                    addToHome(tab)
+                })
+                add(MenuItem(R.drawable.ic_code, getString(R.string.console)) {
+                    sheet.dismiss()
+                    showConsole(tab)
+                })
                 add(MenuItem(R.drawable.ic_search, getString(R.string.find_in_page)) {
                     sheet.dismiss()
                     showFindDialog(tab)
@@ -811,6 +949,38 @@ class MainActivity : AppCompatActivity() {
         list.adapter = MenuAdapter(items) { it.action() }
         sheet.setContentView(view)
         sheet.show()
+    }
+
+    private fun addToHome(tab: BrowserTab) {
+        if (!tab.url.startsWith("http")) return
+        val links = quickLinks.all()
+        if (links.none { it.url == tab.url }) {
+            quickLinks.save(links + QuickLink(QuickLinks.shortLabel(tab.title, tab.url), tab.url))
+        }
+        toast(R.string.added_to_home)
+    }
+
+    private fun showConsole(tab: BrowserTab) {
+        val output = TextView(this).apply {
+            text = if (tab.console.isEmpty) getString(R.string.console_empty) else tab.console.text()
+            setTextColor(ContextCompat.getColor(context, R.color.text))
+            textSize = 12f
+            typeface = Typeface.MONOSPACE
+            setTextIsSelectable(true)
+            setPadding(dp(22), dp(8), dp(22), 0)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.console)
+            .setView(ScrollView(this).apply { addView(output) })
+            .setPositiveButton(R.string.copy_for_claude) { _, _ ->
+                val report = tab.console.report(tab.url, tab.webView.settings.userAgentString)
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("console", report))
+                toast(R.string.console_copied)
+            }
+            .setNeutralButton(R.string.clean) { _, _ -> tab.console.clear() }
+            .setNegativeButton(R.string.close, null)
+            .show()
     }
 
     private fun showTabs() {
@@ -925,6 +1095,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startDownload(
+        tab: BrowserTab,
         url: String,
         userAgent: String,
         contentDisposition: String,
@@ -944,6 +1115,7 @@ class MainActivity : AppCompatActivity() {
             val request = DownloadManager.Request(Uri.parse(url)).apply {
                 setMimeType(mimeType)
                 addRequestHeader("User-Agent", userAgent)
+                cookieManager(tab).getCookie(url)?.let { addRequestHeader("Cookie", it) }
                 setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 setDestinationInExternalPublicDir(
                     Environment.DIRECTORY_DOWNLOADS,
@@ -958,48 +1130,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun offerToOpen(id: Long) {
-        val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        val name = manager.query(DownloadManager.Query().setFilterById(id))?.use { cursor ->
-            if (!cursor.moveToFirst()) return
-            val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
-            if (status != DownloadManager.STATUS_SUCCESSFUL) {
-                toast(R.string.download_failed)
-                return
-            }
-            val local = cursor.getString(
-                cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI)
-            )
-            local?.let { Uri.parse(it).lastPathSegment }
-                ?: cursor.getString(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE))
-        }.orEmpty()
-        Snackbar.make(webContainer, getString(R.string.download_complete, name), 10_000)
+        val entry = downloads.find(id) ?: return
+        if (entry.status != DownloadManager.STATUS_SUCCESSFUL) {
+            toast(R.string.download_failed)
+            return
+        }
+        Snackbar.make(webContainer, getString(R.string.download_complete, entry.name), 10_000)
             .setAnchorView(R.id.bottomBar)
             .setBackgroundTint(ContextCompat.getColor(this, R.color.surface2))
             .setTextColor(ContextCompat.getColor(this, R.color.text))
             .setActionTextColor(ContextCompat.getColor(this, R.color.accent))
-            .setAction(R.string.open) { openDownload(manager, id, name) }
+            .setAction(R.string.open) { downloads.open(entry) }
             .show()
-    }
-
-    private fun openDownload(manager: DownloadManager, id: Long, name: String) {
-        val uri = manager.getUriForDownloadedFile(id)
-        if (uri == null) {
-            toast(R.string.cannot_open_file)
-            return
-        }
-        // Muchos servidores envían un tipo genérico; la extensión identifica mejor el archivo.
-        val type = MimeTypeMap.getSingleton()
-            .getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())
-            ?: manager.getMimeTypeForDownloadedFile(id)
-            ?: "*/*"
-        val view = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, type)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        try {
-            startActivity(view)
-        } catch (e: Exception) {
-            toast(R.string.cannot_open_file)
-        }
     }
 
     // endregion
@@ -1019,6 +1161,7 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
         currentTab?.webView?.onPause()
         CookieManager.getInstance().flush()
+        saveSession()
     }
 
     override fun onResume() {
@@ -1047,7 +1190,7 @@ class MainActivity : AppCompatActivity() {
             applyDarkMode(tab.webView.settings)
             CookieManager.getInstance()
                 .setAcceptThirdPartyCookies(tab.webView, !prefs.blockThirdPartyCookies)
-            if (!tab.isHome) tab.webView.reload()
+            if (!tab.isHome && !tab.pending) tab.webView.reload()
         }
         currentTab?.let { if (it.isHome) loadHome(it) }
     }
@@ -1060,12 +1203,16 @@ class MainActivity : AppCompatActivity() {
             WebStorage.getInstance().deleteAllData()
             tabs.forEach { it.webView.clearCache(true) }
         }
+        val hadIncognito = tabs.any { it.incognito }
         tabs.forEach { it.webView.destroy() }
+        if (hadIncognito) clearIncognitoData()
         tabs.clear()
         super.onDestroy()
     }
 
     companion object {
+        private const val INCOGNITO_PROFILE = "incognito"
+
         const val DESKTOP_USER_AGENT =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) " +
                 "Chrome/122.0.0.0 Safari/537.36"

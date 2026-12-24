@@ -88,4 +88,27 @@
     <string name="block_popups_desc">Impide que las webs abran ventanas nuevas solas</string>
     <string name="clear_on_exit">Borrar datos al salir</string>
     <string name="clear_on_exit_desc">Elimina cookies y caché al cerrar la app</string>
+    <string name="empty_downloads">Aún no has descargado nada</string>
+    <string name="downloading">Descargando…</string>
+    <string name="downloading_of">Descargando %1$s de %2$s</string>
+    <string name="cancel_download">Cancelar descarga</string>
+    <string name="delete_download_confirm">Se borrará el archivo de tu teléfono.</string>
+    <string name="add">Añadir</string>
+    <string name="name">Nombre</string>
+    <string name="web_address">Dirección web</string>
+    <string name="undo">Deshacer</string>
+    <string name="edit_quick_links">Editar accesos rápidos</string>
+    <string name="add_quick_link">Añadir acceso rápido</string>
+    <string name="edit_quick_link">Editar acceso rápido</string>
+    <string name="quick_link_removed">Acceso rápido eliminado</string>
+    <string name="empty_quick_links">No tienes accesos rápidos</string>
+    <string name="invalid_address">La dirección web no es válida</string>
+    <string name="add_to_home">Añadir a inicio</string>
+    <string name="added_to_home">Añadido a la página de inicio</string>
+    <string name="console">Consola de desarrollador</string>
+    <string name="console_empty">Sin mensajes. Recarga la página para capturarlos desde el principio.</string>
+    <string name="copy_for_claude">Copiar para Claude</string>
+    <string name="console_copied">Copiado. Pégalo en tu chat con Claude.</string>
+    <string name="clean">Limpiar</string>
+    <string name="incognito_not_isolated">Actualiza Android System WebView para que incógnito use sesiones separadas</string>
 </resources>

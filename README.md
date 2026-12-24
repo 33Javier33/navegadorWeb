@@ -14,7 +14,7 @@
 ## Descargar e instalar
 
 1. Descarga el APK desde [**Releases**](https://github.com/33Javier33/navegadorWeb/releases/latest)
-   (o usa `dist/obscura-1.0.4.apk` de este repositorio).
+   (o usa `dist/obscura-1.0.5.apk` de este repositorio).
 2. Abre el archivo en el móvil y permite «instalar apps de origen desconocido» cuando Android lo pida.
 3. Abre **Obscura** y navega.
 
@@ -26,9 +26,12 @@ Requisitos: Android 7.0 (API 24) o superior, con Android System WebView actualiz
 |---|---|
 | **Interfaz 100 % oscura** | Paleta negra/gris con acento violeta, sin destellos blancos |
 | **Modo oscuro forzado** | Oscurece las webs que no tienen tema oscuro propio (algorithmic darkening) |
-| **Pestañas** | Varias pestañas simultáneas con selector y contador |
-| **Incógnito** | Pestañas sin historial que se identifican en la barra |
+| **Pestañas** | Varias pestañas simultáneas con selector y contador; se recuperan al volver a abrir la app |
+| **Incógnito** | Pestañas sin historial y con cookies y sesiones separadas, que se borran al cerrarlas |
 | **Página de inicio propia** | Nueva pestaña oscura con buscador y accesos rápidos |
+| **Accesos rápidos** | Editables desde el menú de la página de inicio |
+| **Descargas** | Pantalla para abrir, compartir o borrar archivos |
+| **Consola** | Errores de la página, con botón para copiarlos y pegarlos en Claude |
 | **Marcadores e historial** | Guardado local, sin cuentas ni sincronización |
 | **Seguridad** | Solo HTTPS (sube http→https), bloqueo de rastreadores y anuncios, bloqueo de ventanas emergentes y borrado de datos al salir |
 | **Privacidad** | Bloqueo de cookies de terceros y cabecera `DNT` |

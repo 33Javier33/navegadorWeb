@@ -11,4 +11,9 @@ class BrowserTab(val id: Int, val incognito: Boolean) {
     var isHome: Boolean = false
     var loading: Boolean = false
     var favicon: Bitmap? = null
+
+    /** Restored from the previous session and not loaded yet. */
+    var pending: Boolean = false
+
+    val console = ConsoleLog()
 }

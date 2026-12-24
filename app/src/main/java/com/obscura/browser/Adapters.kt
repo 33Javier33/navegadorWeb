@@ -7,6 +7,7 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.recyclerview.widget.RecyclerView
 
 data class MenuItem(@DrawableRes val icon: Int, val label: String, val action: () -> Unit)
@@ -72,6 +73,7 @@ class PageAdapter(
     @DrawableRes private val actionIcon: Int,
     private val onOpen: (PageEntry) -> Unit,
     private val onAction: (PageEntry) -> Unit,
+    @StringRes private val actionLabel: Int = R.string.delete,
 ) : RecyclerView.Adapter<PageAdapter.Holder>() {
 
     class Holder(view: View) : RecyclerView.ViewHolder(view) {
@@ -90,6 +92,7 @@ class PageAdapter(
         holder.title.text = entry.title.ifBlank { entry.url }
         holder.url.text = entry.url
         holder.action.setImageResource(actionIcon)
+        holder.action.contentDescription = holder.itemView.context.getString(actionLabel)
         holder.itemView.setOnClickListener { onOpen(entry) }
         holder.action.setOnClickListener { onAction(entry) }
     }

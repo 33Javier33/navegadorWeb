@@ -4,20 +4,18 @@ object HomePage {
 
     const val BASE_URL = "https://obscura.home/"
 
-    private data class QuickLink(val label: String, val monogram: String, val url: String)
-
-    private val quickLinks = listOf(
-        QuickLink("Wikipedia", "W", "https://es.wikipedia.org/"),
-        QuickLink("GitHub", "G", "https://github.com/"),
-        QuickLink("Reddit", "R", "https://www.reddit.com/"),
-        QuickLink("YouTube", "Y", "https://m.youtube.com/"),
-        QuickLink("HN", "H", "https://news.ycombinator.com/"),
-        QuickLink("Obscura", "O", "https://obscura.sh/"),
+    val defaultLinks = listOf(
+        QuickLink("Wikipedia", "https://es.wikipedia.org/"),
+        QuickLink("GitHub", "https://github.com/"),
+        QuickLink("Reddit", "https://www.reddit.com/"),
+        QuickLink("YouTube", "https://m.youtube.com/"),
+        QuickLink("HN", "https://news.ycombinator.com/"),
+        QuickLink("Obscura", "https://obscura.sh/"),
     )
 
-    fun html(engine: SearchEngine, recent: List<PageEntry>, brand: String): String {
+    fun html(engine: SearchEngine, quickLinks: List<QuickLink>, recent: List<PageEntry>, brand: String): String {
         val tiles = quickLinks.joinToString("") { link ->
-            """<a class="tile" href="${escape(link.url)}"><span class="mono">${link.monogram}</span>${escape(link.label)}</a>"""
+            """<a class="tile" href="${escape(link.url)}"><span class="mono">${escape(monogram(link.label))}</span>${escape(link.label)}</a>"""
         }
         val recentBlock = if (recent.isEmpty()) "" else """
             <div class="section">

@@ -88,4 +88,27 @@
     <string name="block_popups_desc">Stops websites from opening windows on their own</string>
     <string name="clear_on_exit">Clear data on exit</string>
     <string name="clear_on_exit_desc">Deletes cookies and cache when the app closes</string>
+    <string name="empty_downloads">No downloads yet</string>
+    <string name="downloading">Downloading…</string>
+    <string name="downloading_of">Downloading %1$s of %2$s</string>
+    <string name="cancel_download">Cancel download</string>
+    <string name="delete_download_confirm">The file will be deleted from your phone.</string>
+    <string name="add">Add</string>
+    <string name="name">Name</string>
+    <string name="web_address">Web address</string>
+    <string name="undo">Undo</string>
+    <string name="edit_quick_links">Edit quick links</string>
+    <string name="add_quick_link">Add quick link</string>
+    <string name="edit_quick_link">Edit quick link</string>
+    <string name="quick_link_removed">Quick link removed</string>
+    <string name="empty_quick_links">No quick links</string>
+    <string name="invalid_address">That web address is not valid</string>
+    <string name="add_to_home">Add to home page</string>
+    <string name="added_to_home">Added to the home page</string>
+    <string name="console">Developer console</string>
+    <string name="console_empty">No messages. Reload the page to capture them from the start.</string>
+    <string name="copy_for_claude">Copy for Claude</string>
+    <string name="console_copied">Copied. Paste it into your chat with Claude.</string>
+    <string name="clean">Clear</string>
+    <string name="incognito_not_isolated">Update Android System WebView so incognito can use separate sessions</string>
 </resources>
