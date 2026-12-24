@@ -13,7 +13,7 @@ object HomePage {
         QuickLink("Obscura", "https://obscura.sh/"),
     )
 
-    fun html(engine: SearchEngine, quickLinks: List<QuickLink>, recent: List<PageEntry>, brand: String): String {
+    fun html(engine: SearchEngine, quickLinks: List<QuickLink>, recent: List<PageEntry>, brand: String, logo: String): String {
         val tiles = quickLinks.joinToString("") { link ->
             """<a class="tile" href="${escape(link.url)}"><span class="mono">${escape(monogram(link.label))}</span>${escape(link.label)}</a>"""
         }
@@ -34,6 +34,7 @@ object HomePage {
             .replace("__TILES__", tiles)
             .replace("__RECENT__", recentBlock)
             .replace("__BRAND__", escape(brand))
+            .replace("__LOGO__", logo)
     }
 
     fun errorHtml(url: String, title: String, detail: String, retryLabel: String): String = """
@@ -75,7 +76,7 @@ object HomePage {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>Obscura</title>
+<title>PulsoLink</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -88,9 +89,8 @@ object HomePage {
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     min-height: 100vh; padding: 34px 20px 26px;
   }
-  .mark { width: 72px; height: 72px; opacity: .96; }
-  .brand { margin-top: 18px; font-size: 18px; letter-spacing: .44em; text-transform: uppercase; font-weight: 600; padding-left: .44em; }
-  .tag { margin-top: 9px; color: #868D98; font-size: 12.5px; letter-spacing: .03em; }
+  .logo { width: 196px; height: auto; display: block; }
+  .tag { margin-top: 12px; color: #868D98; font-size: 12.5px; letter-spacing: .03em; }
   form { width: 100%; max-width: 520px; margin-top: 26px; position: relative; }
   input[type=search] {
     width: 100%; height: 52px; border-radius: 26px; border: 1px solid #272C35; background: #12151A;
@@ -130,11 +130,7 @@ object HomePage {
 </style>
 </head>
 <body>
-  <svg class="mark" viewBox="0 0 100 100" aria-hidden="true">
-    <path fill="#ffffff" fill-rule="evenodd"
-      d="M30 6h42l22 22v42c0 13.3-10.7 24-24 24H30C16.7 94 6 83.3 6 70V30C6 16.7 16.7 6 30 6Zm4 26h32v36H34V32Z" />
-  </svg>
-  <div class="brand">Obscura</div>
+  <img class="logo" src="data:image/webp;base64,__LOGO__" alt="PulsoLink">
   <div class="tag">Navegador privado · __ENGINE__</div>
   <form action="__ACTION__" method="get" autocomplete="off">
     <svg class="glass" viewBox="0 0 24 24" fill="#ECEDEF" aria-hidden="true">

@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/icon.png" alt="Obscura" width="96" />
+  <img src="docs/icon.png" alt="PulsoLink" width="96" />
 </p>
 
-<h1 align="center">Obscura para Android</h1>
+<h1 align="center">PulsoLink para Android</h1>
 
 <p align="center">
   Navegador web oscuro, rápido y minimalista para Android.<br>
@@ -14,9 +14,9 @@
 ## Descargar e instalar
 
 1. Descarga el APK desde [**Releases**](https://github.com/33Javier33/navegadorWeb/releases/latest)
-   (o usa `dist/obscura-1.0.7.apk` de este repositorio).
+   (o usa `dist/pulsolink-1.1.0.apk` de este repositorio).
 2. Abre el archivo en el móvil y permite «instalar apps de origen desconocido» cuando Android lo pida.
-3. Abre **Obscura** y navega.
+3. Abre **PulsoLink** y navega.
 
 Requisitos: Android 7.0 (API 24) o superior, con Android System WebView actualizado.
 
@@ -89,6 +89,6 @@ y en el diálogo «Acerca de».
 
 © 2026 Carlos P. Nauto Interactive. Código bajo [Apache License 2.0](LICENSE). Ver [NOTICE](NOTICE).
 
-Proyecto independiente y **no oficial**: el nombre y el logotipo de Obscura se usan
-solo para identificar la inspiración. No está afiliado ni respaldado por el proyecto
+Proyecto independiente y **no oficial**: el nombre de Obscura se usa
+solo para reconocer la inspiración. No está afiliado ni respaldado por el proyecto
 Obscura. El motor de navegación es Android System WebView, no el motor Rust de Obscura.

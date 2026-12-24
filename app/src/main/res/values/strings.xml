@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Obscura</string>
+    <string name="app_name">PulsoLink</string>
     <string name="url_hint">Buscar o escribir una dirección</string>
     <string name="new_tab">Nueva pestaña</string>
     <string name="new_incognito_tab">Pestaña de incógnito</string>
@@ -41,7 +41,7 @@
     <string name="clear_data_desc">Cookies, caché, historial y marcadores</string>
     <string name="clear_data_confirm">¿Borrar cookies, caché, historial y marcadores?</string>
     <string name="default_browser">Establecer como navegador predeterminado</string>
-    <string name="default_browser_desc">Abre enlaces de otras apps con Obscura</string>
+    <string name="default_browser_desc">Abre enlaces de otras apps con PulsoLink</string>
     <string name="cancel">Cancelar</string>
     <string name="delete">Borrar</string>
     <string name="clear">Borrar todo</string>
@@ -63,7 +63,7 @@
     <string name="search_in_page_hint">Texto a buscar</string>
     <string name="no_matches">Sin resultados</string>
     <string name="matches">%1$d de %2$d</string>
-    <string name="about_text">Obscura para Android es un navegador oscuro, rápido y minimalista inspirado en el motor de navegación Obscura (obscura.sh). Construido sobre Android WebView. Desarrollado por Carlos P. Nauto Interactive. Código abierto bajo licencia Apache 2.0.</string>
+    <string name="about_text">PulsoLink para Android es un navegador oscuro, rápido y minimalista inspirado en el motor de navegación Obscura (obscura.sh). Construido sobre Android WebView. Desarrollado por Carlos P. Nauto Interactive. Código abierto bajo licencia Apache 2.0.</string>
     <string name="version">Versión %1$s</string>
     <string name="open_source">Inspirado en github.com/h4ckf0r0day/obscura</string>
     <string name="permission_needed">Permiso necesario</string>
@@ -74,7 +74,7 @@
     <string name="quick_links">Accesos rápidos</string>
     <string name="incognito">Incógnito</string>
     <string name="data_cleared">Datos de navegación borrados</string>
-    <string name="default_browser_already">Obscura ya es tu navegador predeterminado</string>
+    <string name="default_browser_already">PulsoLink ya es tu navegador predeterminado</string>
     <string name="default_browser_unavailable">No se pudo abrir los ajustes de apps predeterminadas</string>
     <string name="brand">Carlos P. Nauto Interactive</string>
     <string name="developed_by">Desarrollado por Carlos P. Nauto Interactive</string>

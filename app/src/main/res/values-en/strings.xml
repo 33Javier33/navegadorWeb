@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Obscura</string>
+    <string name="app_name">PulsoLink</string>
     <string name="url_hint">Search or type a URL</string>
     <string name="new_tab">New tab</string>
     <string name="new_incognito_tab">Incognito tab</string>
@@ -41,7 +41,7 @@
     <string name="clear_data_desc">Cookies, cache, history and bookmarks</string>
     <string name="clear_data_confirm">Clear cookies, cache, history and bookmarks?</string>
     <string name="default_browser">Set as default browser</string>
-    <string name="default_browser_desc">Open links from other apps with Obscura</string>
+    <string name="default_browser_desc">Open links from other apps with PulsoLink</string>
     <string name="cancel">Cancel</string>
     <string name="delete">Delete</string>
     <string name="clear">Clear all</string>
@@ -63,7 +63,7 @@
     <string name="search_in_page_hint">Text to find</string>
     <string name="no_matches">No matches</string>
     <string name="matches">%1$d of %2$d</string>
-    <string name="about_text">Obscura for Android is a dark, fast and minimal browser inspired by the Obscura navigation engine (obscura.sh). Built on Android WebView. Developed by Carlos P. Nauto Interactive. Open source under the Apache 2.0 license.</string>
+    <string name="about_text">PulsoLink for Android is a dark, fast and minimal browser inspired by the Obscura navigation engine (obscura.sh). Built on Android WebView. Developed by Carlos P. Nauto Interactive. Open source under the Apache 2.0 license.</string>
     <string name="version">Version %1$s</string>
     <string name="open_source">Inspired by github.com/h4ckf0r0day/obscura</string>
     <string name="permission_needed">Permission required</string>
@@ -74,7 +74,7 @@
     <string name="quick_links">Quick links</string>
     <string name="incognito">Incognito</string>
     <string name="data_cleared">Browsing data cleared</string>
-    <string name="default_browser_already">Obscura is already your default browser</string>
+    <string name="default_browser_already">PulsoLink is already your default browser</string>
     <string name="default_browser_unavailable">Could not open the default apps settings</string>
     <string name="brand">Carlos P. Nauto Interactive</string>
     <string name="developed_by">Developed by Carlos P. Nauto Interactive</string>

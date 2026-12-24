@@ -24,6 +24,7 @@ import android.os.Looper
 import android.os.Message
 import android.text.Editable
 import android.text.TextWatcher
+import android.util.Base64
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -125,6 +126,11 @@ class MainActivity : AppCompatActivity() {
     private var appliedJs: Boolean? = null
     private var appliedDark: Boolean? = null
     private var appliedThirdParty: Boolean? = null
+
+    private val homeLogo: String by lazy {
+        val bytes = resources.openRawResource(R.raw.logo).use { it.readBytes() }
+        Base64.encodeToString(bytes, Base64.NO_WRAP)
+    }
 
     private val mobileUserAgent: String by lazy { WebSettings.getDefaultUserAgent(this) }
 
@@ -472,7 +478,7 @@ class MainActivity : AppCompatActivity() {
         tab.loading = false
         tab.webView.loadDataWithBaseURL(
             HomePage.BASE_URL,
-            HomePage.html(prefs.searchEngine, quickLinks.all(), store.bookmarks(), getString(R.string.brand)),
+            HomePage.html(prefs.searchEngine, quickLinks.all(), store.bookmarks(), getString(R.string.brand), homeLogo),
             "text/html",
             "utf-8",
             null
