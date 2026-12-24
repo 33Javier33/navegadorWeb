@@ -102,8 +102,14 @@ object HomePage {
   input[type=search]:focus { border-color: #8C7BFF; background: #151821; }
   .go {
     position: absolute; right: 6px; top: 6px; width: 40px; height: 40px; border-radius: 20px; border: 0;
-    background: #8C7BFF; color: #0A0912; font-size: 17px; font-weight: 700; line-height: 1;
+    padding: 0; display: flex; align-items: center; justify-content: center;
+    background: #8C7BFF; color: #0A0912;
+    transition: background-color .18s ease, color .18s ease, transform .12s ease;
   }
+  .go svg { width: 20px; height: 20px; display: block; }
+  .go:active { background: #7A68F0; transform: scale(.93); }
+  input[type=search]:placeholder-shown ~ .go { background: #1E232B; color: #868D98; }
+  input[type=search]:placeholder-shown ~ .go:active { background: #272C35; }
   .glass { position: absolute; left: 16px; top: 16px; width: 20px; height: 20px; opacity: .5; }
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; max-width: 520px; margin-top: 22px; }
   .tile {
@@ -137,7 +143,11 @@ object HomePage {
       <path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5Zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14Z"/>
     </svg>
     <input type="search" name="__PARAM__" placeholder="Buscar en la web" autocomplete="off" spellcheck="false" enterkeyhint="go">
-    <button class="go" type="submit" aria-label="Buscar">&#8594;</button>
+    <button class="go" type="submit" aria-label="Buscar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M5 12h14M13 6l6 6-6 6"/>
+      </svg>
+    </button>
   </form>
   <div class="grid">__TILES__</div>
   __RECENT__
