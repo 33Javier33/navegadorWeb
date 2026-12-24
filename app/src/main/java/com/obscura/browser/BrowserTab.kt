@@ -1,0 +1,14 @@
+package com.obscura.browser
+
+import android.graphics.Bitmap
+import android.webkit.WebView
+
+class BrowserTab(val id: Int, val incognito: Boolean) {
+    lateinit var webView: WebView
+    var title: String = ""
+    var url: String = ""
+    var desktop: Boolean = false
+    var isHome: Boolean = false
+    var loading: Boolean = false
+    var favicon: Bitmap? = null
+}
