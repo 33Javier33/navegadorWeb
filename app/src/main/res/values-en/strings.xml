@@ -137,4 +137,16 @@
     <string name="translate_needs_javascript">Turn on JavaScript in Settings to translate</string>
     <string name="auto_translate">Always translate to Spanish</string>
     <string name="auto_translate_desc">Translates pages in other languages on the device</string>
+    <string name="block_ads">Block ads</string>
+    <string name="block_ads_desc">Removes ads from websites and YouTube</string>
+    <string name="updates">Updates</string>
+    <string name="check_updates">Check for updates</string>
+    <string name="check_updates_desc">The app also checks when it opens</string>
+    <string name="checking_updates">Checking for updates…</string>
+    <string name="up_to_date">You have the latest version</string>
+    <string name="update_check_failed">Could not check for updates</string>
+    <string name="update_available">PulsoLink %1$s available</string>
+    <string name="update_now">Update</string>
+    <string name="update_later">Later</string>
+    <string name="update_downloading">Downloading the update…</string>
 </resources>

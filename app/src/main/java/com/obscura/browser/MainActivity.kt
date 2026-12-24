@@ -86,6 +86,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var session: Session
     private lateinit var quickLinks: QuickLinks
     private lateinit var downloads: Downloads
+    private lateinit var updates: Updates
+    private var checkingUpdate = false
+    private var updateDownload: Long? = null
     private val pageTranslator by lazy { PageTranslator(this) }
     private val translationOffered = mutableSetOf<String>()
 
@@ -128,6 +131,7 @@ class MainActivity : AppCompatActivity() {
     private var appliedJs: Boolean? = null
     private var appliedDark: Boolean? = null
     private var appliedThirdParty: Boolean? = null
+    private var appliedAds: Boolean? = null
 
     private val homeLogo: String by lazy {
         val bytes = resources.openRawResource(R.raw.logo).use { it.readBytes() }
@@ -194,6 +198,8 @@ class MainActivity : AppCompatActivity() {
         session = Session(this)
         quickLinks = QuickLinks(this)
         downloads = Downloads(this)
+        updates = Updates(this)
+        AdBlocker.load(this)
         setContentView(R.layout.activity_main)
         bindViews()
         setupListeners()
@@ -231,6 +237,7 @@ class MainActivity : AppCompatActivity() {
                 ?.let { newTab(normalize(extractUrl(it))) }
             Intent.ACTION_WEB_SEARCH -> intent.getStringExtra(SearchManager.QUERY)
                 ?.let { newTab(prefs.searchEngine.search(it)) }
+            ACTION_UPDATE -> checkUpdates(asked = true)
             else -> Unit
         }
     }
@@ -344,10 +351,19 @@ class MainActivity : AppCompatActivity() {
         web.webViewClient = TabClient(tab)
         web.webChromeClient = TabChrome(tab)
         web.setOnLongClickListener { onLongPress(tab) }
+        applyAdBlocking(tab, web)
         web.setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
             startDownload(tab, url, userAgent, contentDisposition, mimeType)
         })
         return web
+    }
+
+    private fun applyAdBlocking(tab: BrowserTab, web: WebView) {
+        tab.adScript?.remove()
+        tab.adScript = null
+        if (prefs.blockAds && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            tab.adScript = WebViewCompat.addDocumentStartJavaScript(web, AdBlocker.script(this), setOf("*"))
+        }
     }
 
     private fun cookieManager(tab: BrowserTab): CookieManager {
@@ -607,6 +623,9 @@ class MainActivity : AppCompatActivity() {
             ) {
                 return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
             }
+            if (prefs.blockAds && !request.isForMainFrame && AdBlocker.isAd(request.url.host)) {
+                return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+            }
             return null
         }
 
@@ -617,6 +636,9 @@ class MainActivity : AppCompatActivity() {
                 tab.pageNumber++
                 tab.isHome = false
                 tab.url = url
+                if (prefs.blockAds && tab.adScript == null) {
+                    view.evaluateJavascript(AdBlocker.script(this@MainActivity), null)
+                }
                 // Cuanto antes se inicia, más peticiones y mensajes captura.
                 if (tab.inspecting) openInspector(tab, show = false)
             }
@@ -1388,10 +1410,57 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun offerToOpen(id: Long) {
-        val entry = downloads.find(id) ?: return
-        if (entry.status != DownloadManager.STATUS_SUCCESSFUL) {
+    private fun checkUpdates(asked: Boolean) {
+        if (checkingUpdate || updateDownload != null) return
+        checkingUpdate = true
+        updates.check { result ->
+            checkingUpdate = false
+            val update = result.getOrNull()
+            if (update == null || isFinishing || isDestroyed) return@check
+            if (asked || !updates.isPostponed(update)) offerUpdate(update)
+        }
+    }
+
+    private fun offerUpdate(update: Update) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.update_available, update.name))
+            .setMessage(update.notes)
+            .setPositiveButton(R.string.update_now) { _, _ -> downloadUpdate(update) }
+            .setNegativeButton(R.string.update_later) { _, _ -> updates.postpone(update) }
+            .show()
+    }
+
+    private fun downloadUpdate(update: Update) {
+        try {
+            val request = DownloadManager.Request(Uri.parse(update.url)).apply {
+                setMimeType("application/vnd.android.package-archive")
+                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                setDestinationInExternalPublicDir(
+                    Environment.DIRECTORY_DOWNLOADS,
+                    "pulsolink-${update.name}.apk"
+                )
+            }
+            val id = (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+            activeDownloads += id
+            updateDownload = id
+            toast(R.string.update_downloading)
+        } catch (e: Exception) {
             toast(R.string.download_failed)
+        }
+    }
+
+    private fun offerToOpen(id: Long) {
+        val entry = downloads.find(id)
+        if (entry?.status != DownloadManager.STATUS_SUCCESSFUL) {
+            if (id == updateDownload) updateDownload = null
+            if (entry == null) return
+            toast(R.string.download_failed)
+            return
+        }
+        if (id == updateDownload) {
+            // Ya aceptó actualizar: Android pide la confirmación final.
+            updateDownload = null
+            downloads.open(entry)
             return
         }
         Snackbar.make(webContainer, getString(R.string.download_complete, entry.name), 10_000)
@@ -1431,6 +1500,7 @@ class MainActivity : AppCompatActivity() {
             it.webView.settings.setSupportMultipleWindows(!prefs.blockPopups)
         }
         applyPrefsChanges()
+        if (updates.isDue()) checkUpdates(asked = false)
         finishedDownload?.let {
             finishedDownload = null
             offerToOpen(it)
@@ -1439,14 +1509,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyPrefsChanges() {
         val changed = appliedJs != null && (appliedJs != prefs.javascript ||
-            appliedDark != prefs.forceDark || appliedThirdParty != prefs.blockThirdPartyCookies)
+            appliedDark != prefs.forceDark || appliedThirdParty != prefs.blockThirdPartyCookies ||
+            appliedAds != prefs.blockAds)
         appliedJs = prefs.javascript
         appliedDark = prefs.forceDark
         appliedThirdParty = prefs.blockThirdPartyCookies
+        appliedAds = prefs.blockAds
         if (!changed) return
         tabs.forEach { tab ->
             tab.webView.settings.javaScriptEnabled = prefs.javascript
             applyDarkMode(tab.webView.settings)
+            applyAdBlocking(tab, tab.webView)
             CookieManager.getInstance()
                 .setAcceptThirdPartyCookies(tab.webView, !prefs.blockThirdPartyCookies)
             if (!tab.isHome && !tab.pending) tab.webView.reload()
@@ -1473,6 +1546,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val INCOGNITO_PROFILE = "incognito"
+        const val ACTION_UPDATE = "com.obscura.browser.UPDATE"
 
         const val DESKTOP_USER_AGENT =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) " +

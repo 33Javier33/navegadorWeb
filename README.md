@@ -14,7 +14,7 @@
 ## Descargar e instalar
 
 1. Descarga el APK desde [**Releases**](https://github.com/33Javier33/navegadorWeb/releases/latest)
-   (o usa `dist/pulsolink-1.3.0.apk` de este repositorio).
+   (o usa `dist/pulsolink-1.4.0.apk` de este repositorio).
 2. Abre el archivo en el móvil y permite «instalar apps de origen desconocido» cuando Android lo pida.
 3. Abre **PulsoLink** y navega.
 
@@ -33,6 +33,8 @@ Requisitos: Android 7.0 (API 24) o superior, con Android System WebView actualiz
 | **Accesos rápidos** | Editables desde el menú de la página de inicio |
 | **Descargas** | Pantalla para abrir, compartir o borrar archivos |
 | **Traducción** | Traduce páginas al español en el propio teléfono, a petición o siempre |
+| **Bloqueador de anuncios** | En las webs y en YouTube; se puede desactivar en Ajustes |
+| **Actualizaciones** | Avisa cuando hay una versión nueva y la descarga |
 | **Inspector** | Elementos, consola con comandos, red, almacenamiento y código de la página |
 | **Consola** | Errores de la página, con botón para copiarlos y pegarlos en Claude |
 | **Marcadores e historial** | Guardado local, sin cuentas ni sincronización |
@@ -64,6 +66,12 @@ keyPassword=********
 Cada push a `main` compila el APK en GitHub Actions y lo publica como artifact;
 los tags `v*` además crean una Release con el APK adjunto.
 
+### Publicar una versión
+
+1. Sube `versionCode` y `versionName` en `app/build.gradle.kts` y compila con la clave de siempre.
+2. Copia el APK a `dist/` y actualiza `dist/version.json`.
+3. Al llegar a `main`, las apps instaladas ofrecen la actualización.
+
 ## Estructura
 
 ```
@@ -79,7 +87,7 @@ app/src/main/java/com/obscura/browser/
 ## Privacidad
 
 Todo se guarda en el dispositivo (SharedPreferences y el almacenamiento de WebView).
-La app no incluye publicidad. La traducción se hace en el teléfono con Google ML Kit: el texto
+La app no incluye publicidad. Consulta `dist/version.json` en GitHub para saber si hay una versión nueva. La traducción se hace en el teléfono con Google ML Kit: el texto
 de las páginas no se envía a ningún servidor, pero ML Kit descarga los idiomas desde Google y
 puede enviarle métricas de uso y diagnóstico.
 

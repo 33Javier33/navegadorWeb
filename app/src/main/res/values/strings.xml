@@ -83,7 +83,7 @@
     <string name="https_only">Solo HTTPS</string>
     <string name="https_only_desc">Actualiza los enlaces http:// a https:// cuando se pueda</string>
     <string name="block_trackers">Bloquear rastreadores</string>
-    <string name="block_trackers_desc">Bloquea anuncios y rastreadores conocidos</string>
+    <string name="block_trackers_desc">Bloquea servicios de rastreo conocidos</string>
     <string name="block_popups">Bloquear ventanas emergentes</string>
     <string name="block_popups_desc">Impide que las webs abran ventanas nuevas solas</string>
     <string name="clear_on_exit">Borrar datos al salir</string>
@@ -137,4 +137,16 @@
     <string name="translate_needs_javascript">Activa JavaScript en Ajustes para traducir</string>
     <string name="auto_translate">Traducir siempre al español</string>
     <string name="auto_translate_desc">Traduce en el teléfono las webs en otros idiomas</string>
+    <string name="block_ads">Bloquear anuncios</string>
+    <string name="block_ads_desc">Quita anuncios de las webs y de YouTube</string>
+    <string name="updates">Actualizaciones</string>
+    <string name="check_updates">Buscar actualizaciones</string>
+    <string name="check_updates_desc">La app también busca sola al abrirla</string>
+    <string name="checking_updates">Buscando actualizaciones…</string>
+    <string name="up_to_date">Ya tienes la última versión</string>
+    <string name="update_check_failed">No se pudo buscar actualizaciones</string>
+    <string name="update_available">PulsoLink %1$s disponible</string>
+    <string name="update_now">Actualizar</string>
+    <string name="update_later">Más tarde</string>
+    <string name="update_downloading">Descargando la actualización…</string>
 </resources>

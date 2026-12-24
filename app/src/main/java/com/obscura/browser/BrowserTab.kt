@@ -2,6 +2,7 @@ package com.obscura.browser
 
 import android.graphics.Bitmap
 import android.webkit.WebView
+import androidx.webkit.ScriptHandler
 
 class BrowserTab(val id: Int, val incognito: Boolean) {
     lateinit var webView: WebView
@@ -22,6 +23,9 @@ class BrowserTab(val id: Int, val incognito: Boolean) {
     var pageNumber: Int = 0
     var translating: Boolean = false
     var translationRun: Int = 0
+
+    /** Ad blocking script that runs at the start of every page. */
+    var adScript: ScriptHandler? = null
 
     val console = ConsoleLog()
 }

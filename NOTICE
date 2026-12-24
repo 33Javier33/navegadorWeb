@@ -21,3 +21,7 @@ You may obtain a copy of the License at
 This app bundles Eruda (https://github.com/liriliri/eruda),
 Copyright (c) 2016-present liriliri, under the MIT License.
 See app/src/main/assets/inspector/LICENSE-eruda.txt.
+
+The ad host list comes from https://github.com/anudeepND/blacklist,
+Copyright (c) 2018 Anudeep ND, under the MIT License.
+See app/src/main/assets/adblock/LICENSE-hosts.txt.

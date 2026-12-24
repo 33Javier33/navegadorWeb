@@ -50,11 +50,13 @@ class SettingsActivity : AppCompatActivity() {
 
         bindSwitch(R.id.switchHttpsOnly, { prefs.httpsOnly }, { prefs.httpsOnly = it })
         bindSwitch(R.id.switchBlockTrackers, { prefs.blockTrackers }, { prefs.blockTrackers = it })
+        bindSwitch(R.id.switchBlockAds, { prefs.blockAds }, { prefs.blockAds = it })
         bindSwitch(R.id.switchBlockPopups, { prefs.blockPopups }, { prefs.blockPopups = it })
         bindSwitch(R.id.switchClearOnExit, { prefs.clearOnExit }, { prefs.clearOnExit = it })
 
         findViewById<View>(R.id.rowSearchEngine).setOnClickListener { pickSearchEngine() }
         findViewById<View>(R.id.rowHomePage).setOnClickListener { editHomePage() }
+        findViewById<View>(R.id.rowUpdates).setOnClickListener { checkUpdates() }
         findViewById<View>(R.id.rowClearData).setOnClickListener { confirmClearData() }
         findViewById<View>(R.id.rowDefaultBrowser).setOnClickListener { requestDefaultBrowser() }
     }
@@ -101,6 +103,26 @@ class SettingsActivity : AppCompatActivity() {
             .setPositiveButton(R.string.save) { _, _ -> prefs.homepage = input.text.toString() }
             .setNegativeButton(R.string.cancel, null)
             .show()
+    }
+
+    private fun checkUpdates() {
+        toast(R.string.checking_updates)
+        Updates(this).check { result ->
+            if (isDestroyed) return@check
+            val update = result.getOrNull()
+            when {
+                result.isFailure -> toast(R.string.update_check_failed)
+                update == null -> toast(R.string.up_to_date)
+                else -> {
+                    // La pantalla principal descarga e instala.
+                    startActivity(
+                        Intent(this, MainActivity::class.java)
+                            .setAction(MainActivity.ACTION_UPDATE)
+                            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    )
+                }
+            }
+        }
     }
 
     private fun confirmClearData() {

@@ -65,6 +65,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_BLOCK_TRACKERS, true)
         set(value) = sp.edit().putBoolean(KEY_BLOCK_TRACKERS, value).apply()
 
+    var blockAds: Boolean
+        get() = sp.getBoolean(KEY_BLOCK_ADS, true)
+        set(value) = sp.edit().putBoolean(KEY_BLOCK_ADS, value).apply()
+
     var blockPopups: Boolean
         get() = sp.getBoolean(KEY_BLOCK_POPUPS, true)
         set(value) = sp.edit().putBoolean(KEY_BLOCK_POPUPS, value).apply()
@@ -86,6 +90,7 @@ class Prefs(context: Context) {
         const val KEY_DNT = "do_not_track"
         const val KEY_HTTPS_ONLY = "https_only"
         const val KEY_BLOCK_TRACKERS = "block_trackers"
+        const val KEY_BLOCK_ADS = "block_ads"
         const val KEY_BLOCK_POPUPS = "block_popups"
         const val KEY_CLEAR_ON_EXIT = "clear_on_exit"
     }
