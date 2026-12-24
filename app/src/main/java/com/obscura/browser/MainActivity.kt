@@ -22,6 +22,7 @@ import android.os.Environment
 import android.os.Message
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -49,6 +50,7 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.PopupWindow
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
@@ -854,55 +856,55 @@ class MainActivity : AppCompatActivity() {
 
     private fun showMenu() {
         val tab = currentTab ?: return
-        val sheet = BottomSheetDialog(this)
         val view = layoutInflater.inflate(R.layout.dialog_menu, null)
+        val popup = PopupWindow(view, dp(272), ViewGroup.LayoutParams.WRAP_CONTENT, true)
         view.findViewById<TextView>(R.id.menuBadge).visibility =
             if (tab.incognito) View.VISIBLE else View.GONE
 
         val bookmarked = !tab.isHome && store.isBookmarked(tab.url)
         val items = buildList {
             add(MenuItem(R.drawable.ic_add, getString(R.string.new_tab)) {
-                sheet.dismiss()
+                popup.dismiss()
                 newTab()
             })
             add(MenuItem(R.drawable.ic_incognito, getString(R.string.new_incognito_tab)) {
-                sheet.dismiss()
+                popup.dismiss()
                 newTab(incognito = true)
                 if (!incognitoIsolated) toast(R.string.incognito_not_isolated)
             })
             add(MenuItem(R.drawable.ic_book, getString(R.string.bookmarks)) {
-                sheet.dismiss()
+                popup.dismiss()
                 pagesLauncher.launch(
                     PagesActivity.intent(this@MainActivity, PagesActivity.MODE_BOOKMARKS)
                 )
             })
             add(MenuItem(R.drawable.ic_history, getString(R.string.history)) {
-                sheet.dismiss()
+                popup.dismiss()
                 pagesLauncher.launch(
                     PagesActivity.intent(this@MainActivity, PagesActivity.MODE_HISTORY)
                 )
             })
             add(MenuItem(R.drawable.ic_download, getString(R.string.downloads)) {
-                sheet.dismiss()
+                popup.dismiss()
                 startActivity(Intent(this@MainActivity, DownloadsActivity::class.java))
             })
             if (tab.isHome) {
                 add(MenuItem(R.drawable.ic_home, getString(R.string.edit_quick_links)) {
-                    sheet.dismiss()
+                    popup.dismiss()
                     quickLinksLauncher.launch(Intent(this@MainActivity, QuickLinksActivity::class.java))
                 })
             }
             if (!tab.isHome) {
                 add(MenuItem(R.drawable.ic_home, getString(R.string.add_to_home)) {
-                    sheet.dismiss()
+                    popup.dismiss()
                     addToHome(tab)
                 })
                 add(MenuItem(R.drawable.ic_code, getString(R.string.console)) {
-                    sheet.dismiss()
+                    popup.dismiss()
                     showConsole(tab)
                 })
                 add(MenuItem(R.drawable.ic_search, getString(R.string.find_in_page)) {
-                    sheet.dismiss()
+                    popup.dismiss()
                     showFindDialog(tab)
                 })
                 add(
@@ -910,7 +912,7 @@ class MainActivity : AppCompatActivity() {
                         R.drawable.ic_desktop,
                         getString(if (tab.desktop) R.string.mobile_mode else R.string.desktop_mode)
                     ) {
-                        sheet.dismiss()
+                        popup.dismiss()
                         toggleDesktop(tab)
                     }
                 )
@@ -921,25 +923,25 @@ class MainActivity : AppCompatActivity() {
                             if (bookmarked) R.string.remove_bookmark else R.string.add_bookmark
                         )
                     ) {
-                        sheet.dismiss()
+                        popup.dismiss()
                         toggleBookmark()
                     }
                 )
                 add(MenuItem(R.drawable.ic_share, getString(R.string.share)) {
-                    sheet.dismiss()
+                    popup.dismiss()
                     shareUrl(tab.url)
                 })
                 add(MenuItem(R.drawable.ic_copy, getString(R.string.copy_link)) {
-                    sheet.dismiss()
+                    popup.dismiss()
                     copyUrl(tab.url)
                 })
             }
             add(MenuItem(R.drawable.ic_settings, getString(R.string.settings)) {
-                sheet.dismiss()
+                popup.dismiss()
                 startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
             })
             add(MenuItem(R.drawable.ic_shield, getString(R.string.about)) {
-                sheet.dismiss()
+                popup.dismiss()
                 showAbout()
             })
         }
@@ -947,8 +949,17 @@ class MainActivity : AppCompatActivity() {
         val list = view.findViewById<RecyclerView>(R.id.menuList)
         list.layoutManager = LinearLayoutManager(this)
         list.adapter = MenuAdapter(items) { it.action() }
-        sheet.setContentView(view)
-        sheet.show()
+        val anchor = findViewById<View>(R.id.menuButton)
+        // Si no cabe entero en la pantalla, la lista se desplaza.
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(popup.width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.UNSPECIFIED
+        )
+        popup.height = view.measuredHeight.coerceAtMost(popup.getMaxAvailableHeight(anchor) - dp(8))
+        popup.elevation = dp(12).toFloat()
+        popup.animationStyle = R.style.Obscura_MenuAnimation
+        popup.setBackgroundDrawable(ContextCompat.getDrawable(this, R.drawable.bg_card))
+        popup.showAsDropDown(anchor, -dp(6), 0, Gravity.END)
     }
 
     private fun addToHome(tab: BrowserTab) {
