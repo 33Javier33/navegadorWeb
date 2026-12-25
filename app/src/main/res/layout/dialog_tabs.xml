@@ -2,52 +2,96 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:background="@drawable/bg_sheet"
-    android:orientation="vertical"
-    android:paddingBottom="12dp">
-
-    <View
-        android:layout_width="36dp"
-        android:layout_height="4dp"
-        android:layout_gravity="center_horizontal"
-        android:layout_marginTop="10dp"
-        android:background="@color/stroke" />
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:orientation="vertical">
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="60dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="20dp"
-        android:paddingTop="12dp"
-        android:paddingEnd="12dp"
-        android:paddingBottom="8dp">
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/tabs"
-            android:textColor="@color/text"
-            android:textSize="17sp"
-            android:textStyle="bold" />
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp">
 
         <ImageButton
-            android:id="@+id/addTab"
-            android:layout_width="42dp"
-            android:layout_height="42dp"
+            android:id="@+id/tabsBack"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
             android:background="@drawable/bg_icon_button"
-            android:contentDescription="@string/new_tab"
+            android:contentDescription="@string/back"
             android:scaleType="centerInside"
-            android:src="@drawable/ic_add"
-            app:tint="@color/accent" />
+            android:src="@drawable/ic_back"
+            app:tint="@color/text" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:text="@string/tabs"
+            android:textColor="@color/text"
+            android:textSize="19sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tabsTotal"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:textColor="@color/text_dim"
+            android:textSize="19sp" />
+
+        <TextView
+            android:id="@+id/closeAllTabs"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:background="@drawable/bg_icon_button"
+            android:gravity="center"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:text="@string/close_all"
+            android:textColor="@color/text_dim"
+            android:textSize="14sp" />
     </LinearLayout>
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/tabList"
         android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="8dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:maxHeight="440dp"
-        android:overScrollMode="never" />
+        android:background="@color/surface"
+        android:orientation="horizontal"
+        android:padding="10dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/addIncognito"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="5dp"
+            android:layout_weight="1"
+            android:maxLines="1"
+            android:text="@string/incognito"
+            app:backgroundTint="@color/surface2"
+            app:icon="@drawable/ic_incognito" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/addTab"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="5dp"
+            android:layout_weight="1"
+            android:maxLines="1"
+            android:text="@string/new_tab"
+            app:icon="@drawable/ic_add" />
+    </LinearLayout>
 </LinearLayout>

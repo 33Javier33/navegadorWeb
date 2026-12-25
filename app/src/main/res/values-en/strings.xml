@@ -185,4 +185,6 @@
     <string name="use_saved_password">Use saved password</string>
     <string name="password_not_filled">There is no form to fill in on this page</string>
     <string name="passwords_failed">The passwords could not be opened. Try again.</string>
+    <string name="close_all">Close all</string>
+    <string name="close_all_confirm">Close all tabs?</string>
 </resources>

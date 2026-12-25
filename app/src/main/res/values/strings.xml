@@ -185,4 +185,6 @@
     <string name="use_saved_password">Usar contraseña guardada</string>
     <string name="password_not_filled">No hay un formulario para rellenar en esta página</string>
     <string name="passwords_failed">No se pudieron abrir las contraseñas. Inténtalo de nuevo.</string>
+    <string name="close_all">Cerrar todas</string>
+    <string name="close_all_confirm">¿Cerrar todas las pestañas?</string>
 </resources>

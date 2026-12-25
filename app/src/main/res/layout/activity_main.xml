@@ -175,25 +175,19 @@
             android:layout_width="0dp"
             android:layout_height="46dp"
             android:layout_weight="1"
-            android:background="@drawable/bg_icon_button">
-
-            <ImageView
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:layout_gravity="center"
-                android:contentDescription="@string/tabs"
-                android:src="@drawable/ic_tabs"
-                app:tint="@color/text_dim" />
+            android:background="@drawable/bg_icon_button"
+            android:contentDescription="@string/tabs">
 
             <TextView
                 android:id="@+id/tabCount"
-                android:layout_width="18dp"
-                android:layout_height="18dp"
+                android:layout_width="23dp"
+                android:layout_height="23dp"
                 android:layout_gravity="center"
-                android:background="@drawable/bg_badge"
+                android:background="@drawable/bg_tab_count"
                 android:gravity="center"
-                android:textColor="@color/on_accent"
-                android:textSize="10sp"
+                android:includeFontPadding="false"
+                android:textColor="@color/text_dim"
+                android:textSize="11sp"
                 android:textStyle="bold"
                 tools:ignore="SmallSp"
                 android:text="1" />

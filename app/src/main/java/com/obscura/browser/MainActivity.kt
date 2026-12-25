@@ -2,6 +2,7 @@ package com.obscura.browser
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Dialog
 import android.app.DownloadManager
 import android.app.SearchManager
 import android.content.ActivityNotFoundException
@@ -13,6 +14,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.net.Uri
 import android.net.http.SslError
@@ -27,6 +30,7 @@ import android.text.TextWatcher
 import android.util.Base64
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.PixelCopy
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -65,6 +69,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.webkit.ProfileStore
@@ -663,6 +669,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun selectTab(tab: BrowserTab) {
+        currentTab?.let { old ->
+            val web = old.webView
+            if (old !== tab && old in tabs && old.shot == null && !old.pending && web.width > 0 && web.height > 0) {
+                val height = (web.width * 1.2f).toInt().coerceAtMost(web.height)
+                drawShot(old, Bitmap.createBitmap(SHOT_WIDTH, SHOT_WIDTH * height / web.width, Bitmap.Config.RGB_565))
+            }
+        }
         currentTab = tab
         tabs.forEach { it.webView.visibility = if (it === tab) View.VISIBLE else View.GONE }
         syncUrlBar(tab)
@@ -781,7 +794,7 @@ class MainActivity : AppCompatActivity() {
         forwardButton.isEnabled = canForward
         backButton.alpha = if (canBack) 1f else 0.32f
         forwardButton.alpha = if (canForward) 1f else 0.32f
-        tabCount.text = tabs.size.toString()
+        tabCount.text = if (tabs.size > 99) "99+" else tabs.size.toString()
         reloadButton.setImageResource(if (tab.loading) R.drawable.ic_close else R.drawable.ic_refresh)
 
         val bookmarked = !tab.isHome && store.isBookmarked(tab.url)
@@ -851,6 +864,8 @@ class MainActivity : AppCompatActivity() {
 
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
             tab.loading = true
+            tab.shot = null
+            tab.favicon = null
             if (url != HomePage.BASE_URL) {
                 tab.console.clear()
                 tab.pageNumber++
@@ -1393,29 +1408,114 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showTabs() {
-        val sheet = BottomSheetDialog(this)
+        hideKeyboard()
+        val dialog = Dialog(this, R.style.Theme_Obscura)
         val view = layoutInflater.inflate(R.layout.dialog_tabs, null)
         val list = view.findViewById<RecyclerView>(R.id.tabList)
-        list.layoutManager = LinearLayoutManager(this)
-        list.adapter = TabAdapter(
-            tabs.toList(),
-            currentTab?.id,
+        val total = view.findViewById<TextView>(R.id.tabsTotal)
+        total.text = tabs.size.toString()
+        val columns = (resources.configuration.screenWidthDp / 190).coerceIn(2, 5)
+        list.layoutManager = GridLayoutManager(this, columns)
+
+        lateinit var adapter: TabAdapter
+        val close = { tab: BrowserTab ->
+            val index = tabs.indexOf(tab)
+            if (index >= 0) {
+                val last = tabs.size == 1
+                closeTab(tab)
+                if (last) {
+                    dialog.dismiss()
+                } else {
+                    adapter.notifyItemRemoved(index)
+                    // El borde pasa a la pestaña que queda abierta
+                    adapter.notifyItemRangeChanged(0, tabs.size)
+                    total.text = tabs.size.toString()
+                }
+            }
+        }
+        adapter = TabAdapter(
+            tabs,
+            currentId = { currentTab?.id },
             onSelect = { tab ->
-                sheet.dismiss()
+                dialog.dismiss()
                 selectTab(tab)
             },
-            onClose = { tab ->
-                sheet.dismiss()
-                closeTab(tab)
-                if (tabs.isNotEmpty()) showTabs()
-            }
+            onClose = close,
         )
+        list.adapter = adapter
+        ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT) {
+            override fun onMove(list: RecyclerView, from: RecyclerView.ViewHolder, to: RecyclerView.ViewHolder) = false
+
+            override fun onSwiped(holder: RecyclerView.ViewHolder, direction: Int) {
+                tabs.getOrNull(holder.bindingAdapterPosition)?.let(close)
+            }
+        }).attachToRecyclerView(list)
+        list.scrollToPosition(tabs.indexOf(currentTab).coerceAtLeast(0))
+
+        view.findViewById<View>(R.id.tabsBack).setOnClickListener { dialog.dismiss() }
         view.findViewById<View>(R.id.addTab).setOnClickListener {
-            sheet.dismiss()
+            dialog.dismiss()
             newTab()
         }
-        sheet.setContentView(view)
-        sheet.show()
+        view.findViewById<View>(R.id.addIncognito).setOnClickListener {
+            dialog.dismiss()
+            newTab(incognito = true)
+        }
+        view.findViewById<View>(R.id.closeAllTabs).setOnClickListener {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.close_all_confirm)
+                .setPositiveButton(R.string.close_all) { _, _ ->
+                    dialog.dismiss()
+                    // La actual al final, para no cargar las demás por el camino
+                    (tabs.filter { it !== currentTab } + listOfNotNull(currentTab)).forEach(::closeTab)
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+        }
+        currentTab?.let { tab ->
+            takeShot(tab) { if (dialog.isShowing) adapter.notifyItemChanged(tabs.indexOf(tab)) }
+        }
+        dialog.setContentView(view)
+        dialog.show()
+    }
+
+    /** Pictures the top of the page the user is looking at. */
+    private fun takeShot(tab: BrowserTab, onReady: () -> Unit) {
+        val web = tab.webView
+        if (tab.pending || web.width == 0 || web.height == 0) return
+        val height = (web.width * 1.2f).toInt().coerceAtMost(web.height)
+        val shot = Bitmap.createBitmap(SHOT_WIDTH, SHOT_WIDTH * height / web.width, Bitmap.Config.RGB_565)
+        val page = tab.pageNumber
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            // Copia lo que está en pantalla, también los videos
+            val at = IntArray(2).also { web.getLocationInWindow(it) }
+            val area = Rect(at[0], at[1], at[0] + web.width, at[1] + height)
+            try {
+                PixelCopy.request(window, area, shot, { result ->
+                    if (result == PixelCopy.SUCCESS && tab in tabs && tab.pageNumber == page) {
+                        tab.shot = shot
+                        onReady()
+                    }
+                }, Handler(Looper.getMainLooper()))
+            } catch (e: IllegalArgumentException) {
+                // La ventana aún no tiene nada dibujado: queda la inicial del sitio
+            }
+        } else {
+            drawShot(tab, shot)
+            onReady()
+        }
+    }
+
+    /** Pictures a tab that is about to be left, which no longer will be on screen. */
+    private fun drawShot(tab: BrowserTab, shot: Bitmap) {
+        val web = tab.webView
+        val scale = shot.width.toFloat() / web.width
+        Canvas(shot).apply {
+            scale(scale, scale)
+            translate(-web.scrollX.toFloat(), -web.scrollY.toFloat())
+            web.draw(this)
+        }
+        tab.shot = shot
     }
 
     private fun showFindDialog(tab: BrowserTab) {
@@ -1533,9 +1633,16 @@ class MainActivity : AppCompatActivity() {
             }
             activeDownloads += (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
             toast(R.string.download_started)
+            closeEmptyTab(tab)
         } catch (e: Exception) {
             toast(R.string.download_failed)
         }
+    }
+
+    /** A tab opened only to download a file never shows a page: it would stay blank. */
+    private fun closeEmptyTab(tab: BrowserTab) {
+        if (tabs.size < 2 || tab.isHome || tab.webView.copyBackForwardList().size > 0) return
+        tab.webView.post { if (tab in tabs && tabs.size > 1) closeTab(tab) }
     }
 
     /** Returns false when there is no link or image, so the page can select text as usual. */
@@ -1806,6 +1913,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val SHOT_WIDTH = 360
         private const val INCOGNITO_PROFILE = "incognito"
         private val YOUTUBE_ORIGINS = setOf("https://youtube.com", "https://*.youtube.com")
         private val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")

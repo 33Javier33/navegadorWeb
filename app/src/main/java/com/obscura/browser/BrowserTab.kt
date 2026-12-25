@@ -15,6 +15,9 @@ class BrowserTab(val id: Int, val incognito: Boolean) {
     var loading: Boolean = false
     var favicon: Bitmap? = null
 
+    /** Picture of the page for the tabs screen. Only kept in memory. */
+    var shot: Bitmap? = null
+
     /** Restored from the previous session and not loaded yet. */
     var pending: Boolean = false
 

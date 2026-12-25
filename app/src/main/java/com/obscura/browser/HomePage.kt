@@ -75,7 +75,7 @@ object HomePage {
             """<span class="site"><span class="dot" style="--h:$hue">${escape(monogram(site))}</span><span>${escape(site)}</span></span></a>"""
     }
 
-    private fun monogram(title: String): String =
+    fun monogram(title: String): String =
         title.trim().firstOrNull()?.uppercase() ?: "•"
 
     private fun escape(value: String): String = value
