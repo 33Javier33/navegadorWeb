@@ -12,6 +12,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.security.KeyStore
+import java.security.KeyStoreException
 import java.security.UnrecoverableKeyException
 import java.util.UUID
 import javax.crypto.Cipher
@@ -154,7 +155,13 @@ class Vault(context: Context, private val keys: Keys = PhoneKeys) {
             null
         }
 
-        override fun delete() = store().deleteEntry(ALIAS)
+        override fun delete() {
+            try {
+                store().deleteEntry(ALIAS)
+            } catch (e: KeyStoreException) {
+                // Android already destroyed it with the screen lock; a new key takes its place
+            }
+        }
 
         override fun create(): SecretKey {
             val spec = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)

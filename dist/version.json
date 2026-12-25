@@ -1,6 +1,6 @@
 {
-  "versionCode": 17,
-  "versionName": "1.8.0",
-  "url": "https://github.com/33Javier33/navegadorWeb/raw/main/dist/pulsolink-1.8.0.apk",
+  "versionCode": 18,
+  "versionName": "1.8.1",
+  "url": "https://github.com/33Javier33/navegadorWeb/raw/main/dist/pulsolink-1.8.1.apk",
   "notes": "• Guarda tus contraseñas cifradas en el teléfono; solo se abren con tu huella o el bloqueo de pantalla\n• Al entrar a un sitio te ofrece guardarla, y la próxima vez rellenarla\n• Menú ⋮ → «Contraseñas» para verlas, cambiarlas, copiarlas o borrarlas\n• Pestañas en tarjetas con una imagen de cada página; desliza una para cerrarla"
 }
