@@ -157,7 +157,12 @@ class MainActivity : AppCompatActivity() {
     private val pagesLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             val url = result.data?.getStringExtra(PagesActivity.EXTRA_RESULT_URL)
-            if (result.resultCode == RESULT_OK && !url.isNullOrBlank()) openUrl(url)
+            if (result.resultCode == RESULT_OK && !url.isNullOrBlank()) {
+                openUrl(url)
+            } else {
+                // Some bookmarks may have been deleted in the list
+                currentTab?.let { if (it.isHome) loadHome(it) }
+            }
         }
 
     private val fileChooserLauncher =
@@ -953,6 +958,11 @@ class MainActivity : AppCompatActivity() {
             if (tab.url.isNotBlank()) load(tab, tab.url)
             true
         }
+        // Only from the home page: a website must not open it
+        url == HomePage.ALL_BOOKMARKS -> {
+            if (tab.isHome) showBookmarks()
+            true
+        }
         url.startsWith("http://") -> {
             val upgraded = if (prefs.httpsOnly) upgradeToHttps(url) else url
             if (upgraded != url) {
@@ -986,6 +996,9 @@ class MainActivity : AppCompatActivity() {
 
     // region ui actions
 
+    private fun showBookmarks() =
+        pagesLauncher.launch(PagesActivity.intent(this, PagesActivity.MODE_BOOKMARKS))
+
     private fun toggleBookmark() {
         val tab = currentTab ?: return
         if (tab.isHome || !tab.url.startsWith("http")) return
@@ -1015,9 +1028,7 @@ class MainActivity : AppCompatActivity() {
             })
             add(MenuItem(R.drawable.ic_book, getString(R.string.bookmarks)) {
                 popup.dismiss()
-                pagesLauncher.launch(
-                    PagesActivity.intent(this@MainActivity, PagesActivity.MODE_BOOKMARKS)
-                )
+                showBookmarks()
             })
             add(MenuItem(R.drawable.ic_history, getString(R.string.history)) {
                 popup.dismiss()

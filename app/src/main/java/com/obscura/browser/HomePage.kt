@@ -1,8 +1,16 @@
 package com.obscura.browser
 
+import android.net.Uri
+
 object HomePage {
 
     const val BASE_URL = "https://obscura.home/"
+
+    /** Link on the home page that opens the full bookmark list. */
+    const val ALL_BOOKMARKS = "obscura:bookmarks"
+
+    /** Bookmarks shown on the home page; the rest are in the full list. */
+    private const val MAX_BOOKMARKS = 6
 
     val defaultLinks = listOf(
         QuickLink("Wikipedia", "https://es.wikipedia.org/"),
@@ -13,18 +21,14 @@ object HomePage {
         QuickLink("Obscura", "https://obscura.sh/"),
     )
 
-    fun html(engine: SearchEngine, quickLinks: List<QuickLink>, recent: List<PageEntry>, brand: String, logo: String): String {
+    fun html(engine: SearchEngine, quickLinks: List<QuickLink>, bookmarks: List<PageEntry>, brand: String, logo: String): String {
         val tiles = quickLinks.joinToString("") { link ->
             """<a class="tile" href="${escape(link.url)}"><span class="mono">${escape(monogram(link.label))}</span>${escape(link.label)}</a>"""
         }
-        val recentBlock = if (recent.isEmpty()) "" else """
+        val bookmarksBlock = if (bookmarks.isEmpty()) "" else """
             <div class="section">
-              <h2>Marcadores</h2>
-              <div class="recent">
-                ${recent.take(5).joinToString("") { entry ->
-                    """<a href="${escape(entry.url)}"><span class="dot">${monogram(entry.title)}</span>${escape(entry.title)}</a>"""
-                }}
-              </div>
+              <div class="head"><h2>Marcadores</h2><a href="$ALL_BOOKMARKS">Ver todos (${bookmarks.size})</a></div>
+              <div class="cards">${bookmarks.take(MAX_BOOKMARKS).joinToString("") { card(it) }}</div>
             </div>
         """
         return TEMPLATE
@@ -32,7 +36,7 @@ object HomePage {
             .replace("__PARAM__", escape(engine.queryParam))
             .replace("__ENGINE__", escape(engine.label))
             .replace("__TILES__", tiles)
-            .replace("__RECENT__", recentBlock)
+            .replace("__BOOKMARKS__", bookmarksBlock)
             .replace("__BRAND__", escape(brand))
             .replace("__LOGO__", logo)
     }
@@ -59,6 +63,17 @@ object HomePage {
         <a href="obscura:retry">${escape(retryLabel)}</a>
         </body></html>
     """.trimIndent()
+
+    /** A bookmark: the title on top, and below it the site with its initial in its own color. */
+    private fun card(entry: PageEntry): String {
+        val site = Uri.parse(entry.url).host.orEmpty().removePrefix("www.").removePrefix("m.").ifBlank { entry.url }
+        // "Video - YouTube" on youtube.com: the site is already on the card
+        val name = site.substringBeforeLast('.').substringAfterLast('.')
+        val title = entry.title.replace(Regex("\\s+[-–—|·]\\s+${Regex.escape(name)}$", RegexOption.IGNORE_CASE), "")
+        val hue = Math.floorMod(site.hashCode(), 360)
+        return """<a class="card" href="${escape(entry.url)}"><span class="name">${escape(title)}</span>""" +
+            """<span class="site"><span class="dot" style="--h:$hue">${escape(monogram(site))}</span><span>${escape(site)}</span></span></a>"""
+    }
 
     private fun monogram(title: String): String =
         title.trim().firstOrNull()?.uppercase() ?: "•"
@@ -121,10 +136,25 @@ object HomePage {
     font-size: 14px; font-weight: 700; background: #1A1E25; color: #8C7BFF;
   }
   .section { width: 100%; max-width: 520px; margin-top: 24px; }
-  .section h2 { font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: #5F6672; margin: 0 0 8px 2px; font-weight: 600; }
-  .recent a { display: flex; align-items: center; gap: 11px; padding: 10px 10px; border-radius: 12px; text-decoration: none; color: #C9CDD4; font-size: 13px; }
-  .recent a:active { background: #12151A; }
-  .dot { width: 22px; height: 22px; border-radius: 8px; background: #1A1E25; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #8C7BFF; flex: none; }
+  .head { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 2px; }
+  .head h2 { font-size: 14px; color: #ECEDEF; margin: 0; font-weight: 600; }
+  .head a { color: #8C7BFF; font-size: 12.5px; font-weight: 600; text-decoration: none; padding: 10px 0 10px 16px; }
+  .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .card {
+    display: flex; flex-direction: column; justify-content: space-between; gap: 12px; min-height: 92px; padding: 13px;
+    border-radius: 16px; background: #101318; border: 1px solid #1F242C; text-decoration: none;
+  }
+  .card:active { background: #171B22; }
+  .name {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+    overflow-wrap: anywhere; color: #ECEDEF; font-size: 13px; font-weight: 500; line-height: 1.4;
+  }
+  .site { display: flex; align-items: center; gap: 8px; color: #868D98; font-size: 11px; }
+  .site > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dot {
+    width: 20px; height: 20px; border-radius: 7px; display: flex; align-items: center; justify-content: center; flex: none;
+    font-size: 10.5px; font-weight: 700; background: hsl(var(--h), 38%, 18%); color: hsl(var(--h), 75%, 74%);
+  }
   footer { margin-top: auto; padding-top: 28px; color: #5B626D; font-size: 10px; letter-spacing: .12em; text-align: center; line-height: 1.9; }
   footer .sub { color: #3C424B; font-size: 9px; }
 </style>
@@ -144,7 +174,7 @@ object HomePage {
     </button>
   </form>
   <div class="grid">__TILES__</div>
-  __RECENT__
+  __BOOKMARKS__
   <footer>&copy; 2026 __BRAND__<br><span class="sub">INSPIRADO EN OBSCURA · OBSCURA.SH</span></footer>
 </body>
 </html>

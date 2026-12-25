@@ -14,7 +14,7 @@
 ## Descargar e instalar
 
 1. Descarga el APK desde [**Releases**](https://github.com/33Javier33/navegadorWeb/releases/latest)
-   (o usa `dist/pulsolink-1.7.0.apk` de este repositorio).
+   (o usa `dist/pulsolink-1.7.1.apk` de este repositorio).
 2. Abre el archivo en el móvil y permite «instalar apps de origen desconocido» cuando Android lo pida.
 3. Abre **PulsoLink** y navega.
 

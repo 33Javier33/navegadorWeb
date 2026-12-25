@@ -1,6 +1,6 @@
 {
-  "versionCode": 15,
-  "versionName": "1.7.0",
-  "url": "https://github.com/33Javier33/navegadorWeb/raw/main/dist/pulsolink-1.7.0.apk",
-  "notes": "• Lleva playlists completas de YouTube a PulsoMusic\n• Abre los videos de YouTube en PulsoMusic o PulsoMedia\n• YouTube sigue sonando fuera de la app y con el teléfono bloqueado"
+  "versionCode": 16,
+  "versionName": "1.7.1",
+  "url": "https://github.com/33Javier33/navegadorWeb/raw/main/dist/pulsolink-1.7.1.apk",
+  "notes": "• Marcadores en tarjetas en la página de inicio, con el sitio de cada uno\n• «Ver todos» para abrir la lista completa"
 }
