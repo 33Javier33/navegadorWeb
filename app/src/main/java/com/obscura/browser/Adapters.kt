@@ -2,6 +2,7 @@ package com.obscura.browser
 
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Matrix
 import android.net.Uri
 import android.view.LayoutInflater
 import android.view.View
@@ -60,6 +61,7 @@ class TabAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         val holder = Holder(LayoutInflater.from(parent.context).inflate(R.layout.item_tab, parent, false))
         holder.shot.clipToOutline = true
+        holder.image.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> showTop(holder.image) }
         return holder
     }
 
@@ -92,9 +94,24 @@ class TabAdapter(
             Color.HSVToColor(floatArrayOf(Math.floorMod(site.hashCode(), 360).toFloat(), 0.5f, 0.5f))
         )
         holder.image.setImageBitmap(tab.shot)
+        showTop(holder.image)
         holder.itemView.isSelected = tab.id == currentId()
         holder.itemView.setOnClickListener { onSelect(tab) }
         holder.close.setOnClickListener { onClose(tab) }
+    }
+
+    /** Fills the card with the picture without cutting the top of the page. */
+    private fun showTop(image: ImageView) {
+        val picture = image.drawable ?: return
+        if (image.width == 0 || picture.intrinsicWidth <= 0) return
+        val scale = maxOf(
+            image.width / picture.intrinsicWidth.toFloat(),
+            image.height / picture.intrinsicHeight.toFloat()
+        )
+        image.imageMatrix = Matrix().apply {
+            setScale(scale, scale)
+            postTranslate((image.width - picture.intrinsicWidth * scale) / 2, 0f)
+        }
     }
 }
 

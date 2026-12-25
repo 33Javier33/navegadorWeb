@@ -26,7 +26,7 @@ Requisitos: Android 7.0 (API 24) o superior, con Android System WebView actualiz
 |---|---|
 | **Interfaz 100 % oscura** | Paleta negra/gris con acento violeta, sin destellos blancos |
 | **Modo oscuro forzado** | Oscurece las webs que no tienen tema oscuro propio (algorithmic darkening) |
-| **Pestañas** | Varias pestañas simultáneas con selector y contador; se recuperan al volver a abrir la app |
+| **Pestañas** | Varias pestañas simultáneas, en tarjetas con una imagen de cada página; se recuperan al volver a abrir la app |
 | **Incógnito** | Pestañas sin historial y con cookies y sesiones separadas, que se borran al cerrarlas |
 | **Página de inicio propia** | Nueva pestaña oscura con buscador y accesos rápidos |
 | **Menú de enlaces** | Al mantener presionado un enlace o imagen: abrir en otra pestaña, copiar, descargar o compartir |
