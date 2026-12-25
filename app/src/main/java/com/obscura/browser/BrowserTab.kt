@@ -3,6 +3,9 @@ package com.obscura.browser
 import android.graphics.Bitmap
 import androidx.webkit.ScriptHandler
 
+/** What was typed in a login form. Only kept in memory, and for a short time. */
+class LoginAttempt(val site: String, val user: String, val password: String, val page: Int, val time: Long)
+
 class BrowserTab(val id: Int, val incognito: Boolean) {
     lateinit var webView: BrowserWebView
     var title: String = ""
@@ -25,6 +28,9 @@ class BrowserTab(val id: Int, val incognito: Boolean) {
 
     /** Ad blocking script that runs at the start of every page. */
     var adScript: ScriptHandler? = null
+
+    /** A login typed in this tab, until it is known whether it worked. */
+    var attempt: LoginAttempt? = null
 
     val console = ConsoleLog()
 }

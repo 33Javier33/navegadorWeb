@@ -90,6 +90,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var updates: Updates
     private var checkingUpdate = false
 
+    private lateinit var vault: Vault
+    private val unlocker = Unlocker(this)
+    private var passwordOffer: Snackbar? = null
+    private var savingPassword = false
+
+    /** Already saved or answered, so the same login is not offered again. */
+    private val knownLogins = mutableSetOf<Triple<String, String, String>>()
+
     /** The tab whose YouTube video keeps playing in the background. */
     private var mediaTab: BrowserTab? = null
     private var updateDownload: Long? = null
@@ -203,6 +211,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        vault = Vault(this)
         store = Store(this)
         session = Session(this)
         quickLinks = QuickLinks(this)
@@ -363,6 +372,7 @@ class MainActivity : AppCompatActivity() {
         web.setOnLongClickListener { onLongPress(tab) }
         applyAdBlocking(tab, web)
         connectYouTube(tab, web)
+        connectPasswords(tab, web)
         web.setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
             startDownload(tab, url, userAgent, contentDisposition, mimeType)
         })
@@ -388,6 +398,120 @@ class MainActivity : AppCompatActivity() {
         val script = assets.open("media/youtube.js").bufferedReader().use { it.readText() }
         WebViewCompat.addDocumentStartJavaScript(web, script, YOUTUBE_ORIGINS)
     }
+
+    // region passwords
+
+    /** Lets login forms report what is typed, to offer saving it or filling in a saved one. */
+    private fun connectPasswords(tab: BrowserTab, web: WebView) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) ||
+            !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+        ) return
+        WebViewCompat.addWebMessageListener(web, PagePasswords.CHANNEL, setOf("*")) { _, message, origin, isMainFrame, _ ->
+            // The site comes from the WebView, not from the page: a page cannot pass for another
+            val site = Vault.siteOf(origin.toString())
+            if (isMainFrame && site != null) message.data?.let { onLoginForm(tab, site, it) }
+        }
+        WebViewCompat.addDocumentStartJavaScript(web, PagePasswords.watchScript(this), setOf("*"))
+    }
+
+    private fun onLoginForm(tab: BrowserTab, site: String, json: String) {
+        val message = runCatching { JSONObject(json) }.getOrNull() ?: return
+        when (message.optString("type")) {
+            "focus" -> if (tab === currentTab && vault.has(site)) offerFill(tab)
+            "try" -> {
+                val login = LoginAttempt(site, message.optString("user").trim(), message.optString("password"), tab.pageNumber, System.currentTimeMillis())
+                val known = Triple(site, login.user, login.password) in knownLogins
+                tab.attempt = login.takeIf {
+                    !tab.incognito && !known && it.password.isNotEmpty() && !vault.isNever(site)
+                }
+            }
+            "done" -> offerSave(tab)
+        }
+    }
+
+    /** After a login a page loads: if it no longer asks for a password, the login worked. */
+    private fun checkLogin(tab: BrowserTab) {
+        val attempt = tab.attempt ?: return
+        if (attempt.page == tab.pageNumber) return
+        tab.webView.postDelayed({
+            if (tab.attempt !== attempt || tab !in tabs) return@postDelayed
+            tab.webView.evaluateJavascript(PagePasswords.STILL_ASKING) { asking ->
+                if (tab.attempt !== attempt) return@evaluateJavascript
+                if (asking == "true") tab.attempt = null else offerSave(tab)
+            }
+        }, 1_000)
+    }
+
+    private fun offerSave(tab: BrowserTab) {
+        val login = tab.attempt ?: return
+        tab.attempt = null
+        if (savingPassword || isFinishing || isDestroyed || System.currentTimeMillis() - login.time > 60_000) return
+        savingPassword = true
+        val user = EditText(this).apply {
+            setText(login.user)
+            setHint(R.string.user)
+            setSingleLine()
+        }
+        val box = FrameLayout(this).apply {
+            setPadding(dp(22), dp(8), dp(22), 0)
+            addView(user)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.save_password)
+            .setMessage(getString(R.string.save_password_desc, login.site))
+            .setView(box)
+            .setPositiveButton(R.string.save) { _, _ ->
+                unlocker.ask {
+                    val name = user.text.toString().trim()
+                    vault.save(login.site, name, login.password)
+                    knownLogins += Triple(login.site, name, login.password)
+                    toast(R.string.password_saved)
+                }
+            }
+            .setNegativeButton(R.string.not_now) { _, _ ->
+                knownLogins += Triple(login.site, login.user, login.password)
+            }
+            .setNeutralButton(R.string.never_here) { _, _ -> vault.never(login.site) }
+            .setOnDismissListener { savingPassword = false }
+            .show()
+    }
+
+    private fun offerFill(tab: BrowserTab) {
+        if (passwordOffer?.isShownOrQueued == true || unlocker.isAsking) return
+        passwordOffer = Snackbar.make(webContainer, R.string.password_available, 8_000)
+            .setAnchorView(R.id.bottomBar)
+            .setBackgroundTint(ContextCompat.getColor(this, R.color.surface2))
+            .setTextColor(ContextCompat.getColor(this, R.color.text))
+            .setActionTextColor(ContextCompat.getColor(this, R.color.accent))
+            .setAction(R.string.use_password) { usePassword(tab) }
+            .also { it.show() }
+    }
+
+    private fun usePassword(tab: BrowserTab) {
+        val site = Vault.siteOf(tab.webView.url.orEmpty()) ?: return
+        unlocker.ask {
+            val logins = vault.logins(site)
+            if (logins.size == 1) {
+                fill(tab, logins[0])
+            } else if (logins.isNotEmpty()) {
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(site)
+                    .setItems(logins.map { it.user }.toTypedArray()) { _, index -> fill(tab, logins[index]) }
+                    .show()
+            }
+        }
+    }
+
+    private fun fill(tab: BrowserTab, login: Login) {
+        // The page may have changed while unlocking
+        if (tab !== currentTab || Vault.siteOf(tab.webView.url.orEmpty()) != login.site) return
+        knownLogins += Triple(login.site, login.user, login.password)
+        tab.webView.evaluateJavascript(PagePasswords.fillScript(this, login)) { result ->
+            if (result == "\"none\"") toast(R.string.password_not_filled)
+        }
+    }
+
+    // endregion
 
     private fun onMediaState(tab: BrowserTab, json: String) {
         val state = runCatching { JSONObject(json) }.getOrNull() ?: return
@@ -762,6 +886,7 @@ class MainActivity : AppCompatActivity() {
                 openInspector(tab, show = false)
             }
             if (url.startsWith("http") && !url.startsWith(HomePage.BASE_URL)) checkLanguage(tab)
+            checkLogin(tab)
         }
 
         override fun onReceivedError(
@@ -776,6 +901,7 @@ class MainActivity : AppCompatActivity() {
             if (failed.startsWith("data:") || failed.startsWith("about:")) return
             tab.loading = false
             tab.isHome = false
+            tab.attempt = null
             tab.url = failed
             if (tab === currentTab) {
                 progress.visibility = View.GONE
@@ -1040,6 +1166,16 @@ class MainActivity : AppCompatActivity() {
                 popup.dismiss()
                 startActivity(Intent(this@MainActivity, DownloadsActivity::class.java))
             })
+            add(MenuItem(R.drawable.ic_key, getString(R.string.passwords)) {
+                popup.dismiss()
+                startActivity(Intent(this@MainActivity, PasswordsActivity::class.java))
+            })
+            if (!tab.isHome && Vault.siteOf(tab.url)?.let { vault.has(it) } == true) {
+                add(MenuItem(R.drawable.ic_key, getString(R.string.use_saved_password)) {
+                    popup.dismiss()
+                    usePassword(tab)
+                })
+            }
             if (tab.isHome) {
                 add(MenuItem(R.drawable.ic_home, getString(R.string.edit_quick_links)) {
                     popup.dismiss()

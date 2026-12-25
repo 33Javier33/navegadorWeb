@@ -18,8 +18,8 @@ android {
         applicationId = "com.obscura.browser"
         minSdk = 24
         targetSdk = 34
-        versionCode = 16
-        versionName = "1.7.1"
+        versionCode = 17
+        versionName = "1.8.0"
         // Teléfonos Android; el traductor incluye código nativo por cada arquitectura.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         resourceConfigurations += listOf("es", "en")

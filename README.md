@@ -14,7 +14,7 @@
 ## Descargar e instalar
 
 1. Descarga el APK desde [**Releases**](https://github.com/33Javier33/navegadorWeb/releases/latest)
-   (o usa `dist/pulsolink-1.7.1.apk` de este repositorio).
+   (o usa `dist/pulsolink-1.8.0.apk` de este repositorio).
 2. Abre el archivo en el móvil y permite «instalar apps de origen desconocido» cuando Android lo pida.
 3. Abre **PulsoLink** y navega.
 
@@ -40,6 +40,7 @@ Requisitos: Android 7.0 (API 24) o superior, con Android System WebView actualiz
 | **Inspector** | Elementos, consola con comandos, red, almacenamiento y código de la página |
 | **Consola** | Errores de la página, con botón para copiarlos y pegarlos en Claude |
 | **Marcadores e historial** | Guardado local, sin cuentas ni sincronización |
+| **Contraseñas** | Cifradas (AES-256) con una llave del almacén seguro de Android; solo se abren con la huella o el bloqueo de pantalla, y solo en el sitio donde se guardaron |
 | **Seguridad** | Solo HTTPS (sube http→https), bloqueo de rastreadores y anuncios, bloqueo de ventanas emergentes y borrado de datos al salir |
 | **Privacidad** | Bloqueo de cookies de terceros y cabecera `DNT` |
 | **Buscadores** | DuckDuckGo, Google, Brave, Startpage, Bing |
@@ -82,6 +83,10 @@ app/src/main/java/com/obscura/browser/
 ├── HomePage.kt          # Página de inicio y de error (HTML oscuro embebido)
 ├── SettingsActivity.kt  # Motor de búsqueda, privacidad, datos
 ├── PagesActivity.kt     # Marcadores e historial
+├── PasswordsActivity.kt # Lista de contraseñas guardadas
+├── PagePasswords.kt     # Conecta los formularios de las páginas con las contraseñas
+├── Vault.kt             # Contraseñas cifradas
+├── Unlocker.kt          # Pide la huella o el bloqueo de pantalla
 ├── Prefs.kt / Store.kt  # Preferencias y almacenamiento local
 └── Adapters.kt          # Listas de menú, pestañas y páginas
 ```
