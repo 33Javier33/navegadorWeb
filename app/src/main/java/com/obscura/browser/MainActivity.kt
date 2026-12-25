@@ -1122,7 +1122,15 @@ class MainActivity : AppCompatActivity() {
         url.startsWith("about:") || url.startsWith("data:") || url.startsWith("javascript:") -> false
         url.startsWith("intent:") -> {
             try {
-                startActivity(Intent.parseUri(url, Intent.URI_INTENT_SCHEME))
+                // Una página solo puede abrir lo que las apps ofrecen a la web: nunca una
+                // pantalla concreta, ni las internas de este navegador
+                startActivity(
+                    Intent.parseUri(url, Intent.URI_INTENT_SCHEME).apply {
+                        addCategory(Intent.CATEGORY_BROWSABLE)
+                        component = null
+                        selector = null
+                    }
+                )
             } catch (e: Exception) {
                 toastText(url)
             }
@@ -1131,7 +1139,8 @@ class MainActivity : AppCompatActivity() {
         else -> {
             try {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-            } catch (e: ActivityNotFoundException) {
+            } catch (e: Exception) {
+                // Ninguna app lo abre, o Android no lo permite (file:)
                 toastText(url)
             }
             true
