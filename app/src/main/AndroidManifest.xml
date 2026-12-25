@@ -120,6 +120,11 @@
             android:exported="false"
             android:label="@string/passwords" />
 
+        <activity
+            android:name=".PulsoMusicActivity"
+            android:exported="false"
+            android:label="@string/pulso_library" />
+
         <service
             android:name=".PlaybackService"
             android:exported="false"

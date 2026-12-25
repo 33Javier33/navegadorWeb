@@ -121,9 +121,11 @@ class PageAdapter(
     private val onOpen: (PageEntry) -> Unit,
     private val onAction: (PageEntry) -> Unit,
     @StringRes private val actionLabel: Int = R.string.delete,
+    @DrawableRes private val icon: Int = R.drawable.ic_globe,
 ) : RecyclerView.Adapter<PageAdapter.Holder>() {
 
     class Holder(view: View) : RecyclerView.ViewHolder(view) {
+        val icon: ImageView = view.findViewById(R.id.pageIcon)
         val title: TextView = view.findViewById(R.id.pageTitle)
         val url: TextView = view.findViewById(R.id.pageUrl)
         val action: ImageButton = view.findViewById(R.id.pageAction)
@@ -136,6 +138,7 @@ class PageAdapter(
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val entry = items[position]
+        holder.icon.setImageResource(icon)
         holder.title.text = entry.title.ifBlank { entry.url }
         holder.url.text = entry.url
         holder.action.setImageResource(actionIcon)

@@ -63,9 +63,12 @@ enum class PulsoApp(private val packageName: String, val label: Int) {
     }
 }
 
-class PulsoPlaylist(private val name: String, private val tracks: List<JSONObject>) {
+class PulsoPlaylist(val name: String, private val tracks: List<JSONObject>) {
 
     val size: Int get() = tracks.size
+
+    val songs: List<Song>
+        get() = tracks.map { Song(it.getString("y"), it.getString("t"), it.optString("a")) }
 
     /** The format of the shared playlist links of PulsoMusic: "j" and the JSON in base64. */
     fun encode(): String {

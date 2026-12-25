@@ -86,9 +86,34 @@
     }, 1500);
   }
 
+  // El vídeo de la página, como lo guarda PulsoMusic. Durante un anuncio el reproductor habla del anuncio.
+  function song() {
+    var id = new URLSearchParams(location.search).get('v') ||
+      (/^\/shorts\/([\w-]{11})/.exec(location.pathname) || [])[1] || '';
+    var data = info();
+    var known = data.id === id;
+    var seconds = known && video && isFinite(video.duration) ? Math.round(video.duration) : 0;
+    var minutes = Math.floor(seconds / 60);
+    var clock = String(seconds % 60).padStart(2, '0');
+    return {
+      id: id,
+      title: known ? data.title : document.title.replace(/ - YouTube$/, ''),
+      artist: known ? data.artist : '',
+      duration: !seconds ? '' : minutes < 60 ? minutes + ':' + clock
+        : Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0') + ':' + clock
+    };
+  }
+
   // «Compartir» abre el menú de PulsoLink, que incluye PulsoMusic y PulsoMedia.
   function share(url, title) {
-    window.PulsoMedia.postMessage(JSON.stringify({ share: url, title: title }));
+    var message = { share: url, title: title };
+    var current = song();
+    if (current.id && url.indexOf(current.id) > 0) {
+      message.title = current.title || title;
+      message.artist = current.artist;
+      message.duration = current.duration;
+    }
+    window.PulsoMedia.postMessage(JSON.stringify(message));
   }
 
   function text(value) {
@@ -214,6 +239,7 @@
   }
 
   window.__pulsoMedia = function (action, value) {
+    if (action === 'song') return song();
     if (action === 'stop') {
       active = false;
       last = '';

@@ -96,6 +96,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var updates: Updates
     private var checkingUpdate = false
 
+    private val pulsoDialogs by lazy { PulsoDialogs(this, PulsoLibrary(this)) }
+
     private lateinit var vault: Vault
     private val unlocker = Unlocker(this)
     private var passwordOffer: Snackbar? = null
@@ -528,7 +530,10 @@ class MainActivity : AppCompatActivity() {
             val tracks = state.optJSONArray("tracks")
             val playlist = tracks?.let { PulsoPlaylist.parse(title, it) }
             if (tracks != null && playlist == null) toast(R.string.playlist_not_read)
-            showLinkMenu(tab, shared, title, image = "", playlist = playlist)
+            val song = PulsoApp.videoId(shared)?.let {
+                Song(it, title, state.optString("artist"), state.optString("duration"))
+            }
+            showLinkMenu(tab, shared, title, image = "", playlist = playlist, song = song)
             return
         }
         val playing = state.optBoolean("playing")
@@ -1181,6 +1186,16 @@ class MainActivity : AppCompatActivity() {
                 popup.dismiss()
                 startActivity(Intent(this@MainActivity, DownloadsActivity::class.java))
             })
+            add(MenuItem(R.drawable.ic_music, getString(R.string.pulso_library)) {
+                popup.dismiss()
+                pagesLauncher.launch(Intent(this@MainActivity, PulsoMusicActivity::class.java))
+            })
+            PulsoApp.videoId(tab.url)?.takeIf { !tab.isHome }?.let { id ->
+                add(MenuItem(R.drawable.ic_playlist_add, getString(R.string.pulso_add)) {
+                    popup.dismiss()
+                    addCurrentSong(tab, id)
+                })
+            }
             add(MenuItem(R.drawable.ic_key, getString(R.string.passwords)) {
                 popup.dismiss()
                 startActivity(Intent(this@MainActivity, PasswordsActivity::class.java))
@@ -1674,6 +1689,7 @@ class MainActivity : AppCompatActivity() {
         text: String,
         image: String,
         playlist: PulsoPlaylist? = null,
+        song: Song? = PulsoApp.videoId(link)?.let { Song(it, text) },
     ) {
         val view = layoutInflater.inflate(R.layout.dialog_link, null)
         val dialog = MaterialAlertDialogBuilder(this).setView(view).create()
@@ -1683,6 +1699,13 @@ class MainActivity : AppCompatActivity() {
                 dialog.dismiss()
                 action()
             }
+        }
+        if (playlist != null) {
+            option(R.drawable.ic_playlist_add, R.string.pulso_add_playlist) {
+                pulsoDialogs.add(playlist.songs, playlist.name)
+            }
+        } else if (song != null) {
+            option(R.drawable.ic_playlist_add, R.string.pulso_add) { addSong(song) }
         }
         pulsoOptions(link, playlist).forEach { (label, action) -> option(R.drawable.ic_play, label, action) }
         if (link.startsWith("http")) {
@@ -1726,6 +1749,17 @@ class MainActivity : AppCompatActivity() {
         list.layoutManager = LinearLayoutManager(this)
         list.adapter = MenuAdapter(items) { it.action() }
         dialog.show()
+    }
+
+    private fun addSong(song: Song) = pulsoDialogs.add(listOf(song), song.title.ifBlank { "YouTube" })
+
+    /** Asks the page for the artist and duration, which the address does not have. */
+    private fun addCurrentSong(tab: BrowserTab, id: String) {
+        val known = Song(id, tab.title.removeSuffix(" - YouTube"))
+        tab.webView.evaluateJavascript("window.__pulsoMedia && __pulsoMedia('song')") { json ->
+            val info = runCatching { JSONObject(json) }.getOrNull()?.takeIf { it.optString("id") == id }
+            addSong(info?.let { Song(id, it.optString("title"), it.optString("artist"), it.optString("duration")) } ?: known)
+        }
     }
 
     /** Links opened from an incognito tab stay in incognito. */
