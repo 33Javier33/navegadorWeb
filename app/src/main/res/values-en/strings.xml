@@ -221,4 +221,11 @@
         <item quantity="one">%d song</item>
         <item quantity="other">%d songs</item>
     </plurals>
+    <string name="install">Install</string>
+    <string name="install_question">Download finished. Do you want to install this app?</string>
+    <string name="install_preparing">Preparing the installation…</string>
+    <string name="install_damaged">The file is damaged or is not an app. Download it again.</string>
+    <string name="install_allow_title">One permission is missing</string>
+    <string name="install_allow_desc">Android asks once to allow PulsoLink to install apps and updates.\n\nTurn on “Allow from this source” and go back: the installation will continue by itself.</string>
+    <string name="install_allow">Go and allow</string>
 </resources>

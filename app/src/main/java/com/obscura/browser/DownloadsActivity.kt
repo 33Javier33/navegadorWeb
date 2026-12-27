@@ -18,6 +18,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 class DownloadsActivity : AppCompatActivity() {
 
     private lateinit var downloads: Downloads
+    private val installer by lazy { Installer(this) }
     private lateinit var list: RecyclerView
     private lateinit var empty: TextView
     private var shown: List<DownloadEntry>? = null
@@ -40,6 +41,7 @@ class DownloadsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        installer.resume()
         refresh()
     }
 
@@ -94,7 +96,9 @@ class DownloadsActivity : AppCompatActivity() {
     }
 
     private fun open(entry: DownloadEntry) {
-        if (entry.status == DownloadManager.STATUS_SUCCESSFUL) {
+        if (Installer.isApk(entry)) {
+            installer.install(entry)
+        } else if (entry.status == DownloadManager.STATUS_SUCCESSFUL) {
             downloads.open(entry)
         } else {
             Toast.makeText(this, describe(entry), Toast.LENGTH_SHORT).show()
@@ -104,7 +108,7 @@ class DownloadsActivity : AppCompatActivity() {
     private fun showOptions(entry: DownloadEntry) {
         val options = buildList<Pair<Int, () -> Unit>> {
             if (entry.status == DownloadManager.STATUS_SUCCESSFUL) {
-                add(R.string.open to { downloads.open(entry) })
+                add((if (Installer.isApk(entry)) R.string.install else R.string.open) to { open(entry) })
                 add(R.string.share to { downloads.share(entry) })
             }
             add((if (isFinished(entry)) R.string.delete else R.string.cancel_download) to { confirmDelete(entry) })

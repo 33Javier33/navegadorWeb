@@ -1,6 +1,6 @@
 {
-  "versionCode": 20,
-  "versionName": "1.9.1",
-  "url": "https://github.com/33Javier33/navegadorWeb/raw/main/dist/pulsolink-1.9.1.apk",
-  "notes": "• Más seguridad: una página web ya no puede abrir pantallas internas del navegador ni de otras apps\n• Las sesiones de tus sitios no se incluyen en la copia de seguridad de Google"
+  "versionCode": 21,
+  "versionName": "1.9.2",
+  "url": "https://github.com/33Javier33/navegadorWeb/raw/main/dist/pulsolink-1.9.2.apk",
+  "notes": "• Ya se guardan los archivos que crean las páginas («Guardar», «Exportar PDF»…) y se pueden volver a cargar\n• Al terminar de bajar una aplicación o una actualización, PulsoLink abre la instalación\n• Si falta el permiso para instalar, te lleva a activarlo y continúa solo"
 }

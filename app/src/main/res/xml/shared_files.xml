@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solo la copia del APK que se está instalando; nada más de la app se puede compartir. -->
+<paths>
+    <cache-path name="apk" path="apk/" />
+</paths>

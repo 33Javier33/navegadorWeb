@@ -14,7 +14,7 @@
 ## Descargar e instalar
 
 1. Descarga el APK desde [**Releases**](https://github.com/33Javier33/navegadorWeb/releases/latest)
-   (o usa `dist/pulsolink-1.9.1.apk` de este repositorio).
+   (o usa `dist/pulsolink-1.9.2.apk` de este repositorio).
 2. Abre el archivo en el móvil y permite «instalar apps de origen desconocido» cuando Android lo pida.
 3. Abre **PulsoLink** y navega.
 
@@ -84,6 +84,8 @@ app/src/main/java/com/obscura/browser/
 ├── HomePage.kt          # Página de inicio y de error (HTML oscuro embebido)
 ├── SettingsActivity.kt  # Motor de búsqueda, privacidad, datos
 ├── PagesActivity.kt     # Marcadores e historial
+├── PageFiles.kt        # Guardar archivos creados por la propia página (blob: y data:)
+├── Installer.kt        # Instalar los APK descargados
 ├── PulsoLibrary.kt     # Cuenta y biblioteca de PulsoMusic
 ├── PulsoDialogs.kt     # Entrar a PulsoMusic y elegir dónde guardar
 ├── PulsoMusicActivity.kt # Pantalla «Mi PulsoMusic»

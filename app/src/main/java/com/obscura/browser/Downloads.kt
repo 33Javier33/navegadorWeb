@@ -5,8 +5,10 @@ import android.content.Context
 import android.content.Intent
 import android.database.Cursor
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.webkit.MimeTypeMap
 import android.widget.Toast
+import java.io.InputStream
 
 data class DownloadEntry(val id: Long, val name: String, val status: Int, val done: Long, val total: Long, val time: Long)
 
@@ -18,6 +20,8 @@ class Downloads(private val context: Context) {
     fun all(): List<DownloadEntry> = read(DownloadManager.Query()).sortedByDescending { it.time }
 
     fun find(id: Long): DownloadEntry? = read(DownloadManager.Query().setFilterById(id)).firstOrNull()
+
+    fun read(id: Long): InputStream = ParcelFileDescriptor.AutoCloseInputStream(manager.openDownloadedFile(id))
 
     /** Removes the entry and deletes its file. */
     fun delete(id: Long) {

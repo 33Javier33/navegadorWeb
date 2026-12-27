@@ -96,6 +96,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var updates: Updates
     private var checkingUpdate = false
 
+    private val installer by lazy { Installer(this) }
+    private val pageFiles by lazy { PageFiles(this) }
     private val pulsoDialogs by lazy { PulsoDialogs(this, PulsoLibrary(this)) }
 
     private lateinit var vault: Vault
@@ -108,7 +110,6 @@ class MainActivity : AppCompatActivity() {
 
     /** The tab whose YouTube video keeps playing in the background. */
     private var mediaTab: BrowserTab? = null
-    private var updateDownload: Long? = null
     private val pageTranslator by lazy { PageTranslator(this) }
     private val translationOffered = mutableSetOf<String>()
 
@@ -139,12 +140,15 @@ class MainActivity : AppCompatActivity() {
     private val downloadReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
-            if (!activeDownloads.remove(id)) return
-            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                offerToOpen(id)
-            } else {
-                finishedDownload = id
-            }
+            if (activeDownloads.remove(id)) onDownloaded(id)
+        }
+    }
+
+    private fun onDownloaded(id: Long) {
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            offerToOpen(id)
+        } else {
+            finishedDownload = id
         }
     }
 
@@ -211,6 +215,14 @@ class MainActivity : AppCompatActivity() {
                 toast(R.string.camera_mic_denied)
                 request.deny()
             }
+        }
+
+    private var afterStoragePermission: (() -> Unit)? = null
+    private val storagePermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val action = afterStoragePermission
+            afterStoragePermission = null
+            if (granted) action?.invoke() else toast(R.string.download_failed)
         }
 
     private val notificationPermissionLauncher =
@@ -381,6 +393,7 @@ class MainActivity : AppCompatActivity() {
         applyAdBlocking(tab, web)
         connectYouTube(tab, web)
         connectPasswords(tab, web)
+        pageFiles.connect(web)
         web.setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
             startDownload(tab, url, userAgent, contentDisposition, mimeType)
         })
@@ -880,6 +893,7 @@ class MainActivity : AppCompatActivity() {
                 if (prefs.blockAds && tab.adScript == null) {
                     view.evaluateJavascript(AdBlocker.script(this@MainActivity), null)
                 }
+                pageFiles.onPageStarted(view)
                 // Cuanto antes se inicia, más peticiones y mensajes captura.
                 if (tab.inspecting) openInspector(tab, show = false)
             }
@@ -1002,7 +1016,10 @@ class MainActivity : AppCompatActivity() {
             pendingFileCallback?.onReceiveValue(null)
             pendingFileCallback = filePathCallback
             return try {
-                fileChooserLauncher.launch(fileChooserParams.createIntent())
+                val chooser = fileChooserParams.createIntent()
+                // Una página puede pedir ".json"; Android solo entiende tipos como "image/png"
+                if (chooser.type?.matches(Regex("""[\w.+*-]+/[\w.+*-]+""")) == false) chooser.type = "*/*"
+                fileChooserLauncher.launch(chooser)
                 true
             } catch (e: ActivityNotFoundException) {
                 pendingFileCallback = null
@@ -1634,8 +1651,13 @@ class MainActivity : AppCompatActivity() {
         contentDisposition: String,
         mimeType: String,
     ) {
-        if (!url.startsWith("http")) {
-            toast(R.string.download_failed)
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            // Android 9 y anteriores: sin este permiso no se puede escribir en Descargas
+            afterStoragePermission = { startDownload(tab, url, userAgent, contentDisposition, mimeType) }
+            storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
             return
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -1643,6 +1665,14 @@ class MainActivity : AppCompatActivity() {
             PackageManager.PERMISSION_GRANTED
         ) {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (url.startsWith("blob:") || url.startsWith("data:")) {
+            pageFiles.save(tab.webView, url, mimeType) { id ->
+                if (isDestroyed) return@save
+                if (id == null) toast(R.string.download_failed) else onDownloaded(id)
+                closeEmptyTab(tab)
+            }
+            return
         }
         try {
             val request = DownloadManager.Request(Uri.parse(url)).apply {
@@ -1665,7 +1695,7 @@ class MainActivity : AppCompatActivity() {
 
     /** A tab opened only to download a file never shows a page: it would stay blank. */
     private fun closeEmptyTab(tab: BrowserTab) {
-        if (tabs.size < 2 || tab.isHome || tab.webView.copyBackForwardList().size > 0) return
+        if (tabs.size < 2 || tab.isHome || tab !in tabs || tab.webView.copyBackForwardList().size > 0) return
         tab.webView.post { if (tab in tabs && tabs.size > 1) closeTab(tab) }
     }
 
@@ -1820,7 +1850,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun checkUpdates(asked: Boolean) {
-        if (checkingUpdate || updateDownload != null) return
+        if (checkingUpdate || updates.toInstall != null) return
         checkingUpdate = true
         updates.check { result ->
             checkingUpdate = false
@@ -1831,10 +1861,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun offerUpdate(update: Update) {
+        // Si ya se descargó y no se llegó a instalar, no hace falta bajarla otra vez
+        val ready = updates.download(update)?.let { downloads.find(it) }?.takeIf { Installer.isApk(it) }
         MaterialAlertDialogBuilder(this)
             .setTitle(getString(R.string.update_available, update.name))
             .setMessage(update.notes)
-            .setPositiveButton(R.string.update_now) { _, _ -> downloadUpdate(update) }
+            .setPositiveButton(if (ready != null) R.string.install else R.string.update_now) { _, _ ->
+                if (ready != null) installer.install(ready) else downloadUpdate(update)
+            }
             .setNegativeButton(R.string.update_later) { _, _ -> updates.postpone(update) }
             .show()
     }
@@ -1851,25 +1885,46 @@ class MainActivity : AppCompatActivity() {
             }
             val id = (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
             activeDownloads += id
-            updateDownload = id
+            updates.setDownload(update, id)
             toast(R.string.update_downloading)
         } catch (e: Exception) {
             toast(R.string.download_failed)
         }
     }
 
+    /** Continues an accepted update if Android closed the app while it was downloading. */
+    private fun resumeUpdate() {
+        val id = updates.toInstall ?: return
+        when (downloads.find(id)?.status) {
+            DownloadManager.STATUS_PENDING, DownloadManager.STATUS_RUNNING, DownloadManager.STATUS_PAUSED -> activeDownloads += id
+            else -> {
+                activeDownloads -= id
+                offerToOpen(id)
+            }
+        }
+    }
+
     private fun offerToOpen(id: Long) {
         val entry = downloads.find(id)
         if (entry?.status != DownloadManager.STATUS_SUCCESSFUL) {
-            if (id == updateDownload) updateDownload = null
+            if (id == updates.toInstall) updates.installerOpened()
             if (entry == null) return
             toast(R.string.download_failed)
             return
         }
-        if (id == updateDownload) {
+        if (id == updates.toInstall) {
             // Ya aceptó actualizar: Android pide la confirmación final.
-            updateDownload = null
-            downloads.open(entry)
+            updates.installerOpened()
+            installer.install(entry)
+            return
+        }
+        if (Installer.isApk(entry)) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(entry.name)
+                .setMessage(R.string.install_question)
+                .setPositiveButton(R.string.install) { _, _ -> installer.install(entry) }
+                .setNegativeButton(R.string.not_now, null)
+                .show()
             return
         }
         Snackbar.make(webContainer, getString(R.string.download_complete, entry.name), 10_000)
@@ -1910,10 +1965,12 @@ class MainActivity : AppCompatActivity() {
         }
         applyPrefsChanges()
         if (updates.isDue()) checkUpdates(asked = false)
+        installer.resume()
         finishedDownload?.let {
             finishedDownload = null
             offerToOpen(it)
         }
+        resumeUpdate()
     }
 
     private fun applyPrefsChanges() {
